@@ -2,7 +2,32 @@
 
 All notable changes to **plew-map** in this repo. Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased] — `fs-maplew` branch
+## [Unreleased] — plewperint: participant page
+
+The tool is now a page for study participants. The full editor stays in the original maplew repository.
+
+### Changed
+- **One pre-loaded dataset.** The start page loads the dataset named in `content/_index.md` (for now a 40-item test copy of the Bozen-Bolzano data in `static/dataset/`). Opened straight from disk, the page explains that it must be opened through its web link. If the dataset cannot be loaded, the page says so.
+- **No sidebar.** The sidebar, its toggle, the **B** shortcut, the plot-size buttons and the legend's snapshot options are gone from view. Dropping a file on the page does nothing. The title and axis labels can no longer be edited, and the on-map legend is for reading only.
+- **A click plays the item's sound** instead of opening the record window. Clicking the playing item stops it; clicking another switches to it. A yellow ring marks the playing item. Items without a sound show **No sound** beside them for two seconds; a sound that cannot be loaded shows **Sound could not be played**. Shift, Alt and Ctrl/Cmd clicks no longer do anything different.
+- **Dragging is always on**, except for locked items. Adding points is gone.
+- **Leaving the page** asks first only when there are moves not yet in both downloads.
+
+### Added
+- **Locked items.** A `lock::` column in the CSV (`TRUE`, `yes`, `1` or `x`) locks an item: it shows a padlock, plays when clicked, and cannot be dragged.
+- **Instruction line** above the map. Its text comes from a new `instructions` field in the setup file, with a default when there is none.
+- **Undo** and **Finish** buttons above the map. **Finish** asks for a participant code and offers **Download results (CSV)** (final positions plus the calibration row) and **Download log** (JSON: every play, move, undo, redo, reload and download, with times).
+- **Work survives a reload.** Moves, the log and the participant code are kept in the browser tab.
+
+### Developer tooling
+- `behaviour.js`: eleven `PART-*` checks for the participant page; `SMOKE-record-and-edit` now expects no record window on click.
+- `links.js`: checks that the sidebar is hidden and that the start page loads its dataset, instead of looking for sidebar links.
+- `code-health.js`: `examples-consistent` also checks the start page's manifest and setup.
+
+### Documentation
+- `README.md`, `README-plew-map.md` and `how-it-works.html` rewritten for the participant page; `CODE-MAP.md` updated, with a new section 16; `REVIEW-FINDINGS.md` gains R1–R7 (missing deploy workflow, touch dragging, examples and editor code to remove, unclickable points under the map controls, saved-work matching, emailing results).
+
+## Earlier: `fs-maplew` branch (from maplew)
 
 Work-in-progress on `plew-map.html`; not yet committed or merged to `main`.
 

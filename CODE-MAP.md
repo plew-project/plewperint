@@ -25,10 +25,13 @@ This document names functions and state fields rather than line numbers, because
 13. [The files around the tool](#13-the-files-around-the-tool)
 14. [Function index](#14-function-index)
 15. [Changing the code safely](#15-changing-the-code-safely)
+16. [The participant page](#16-the-participant-page)
 
 ---
 
 ## 1. The model in one paragraph
+
+**In this repository the tool is a participant page** ([section 16](#16-the-participant-page)): the sidebar is hidden, a click on a point plays its sound, points drag unless locked, and **Finish** downloads the results and a log. Sections 1–15 describe the machinery, most of which is unchanged; where a sidebar control is mentioned, it is still in the page and still read by the code, but no participant can operate it.
 
 Maplew is one HTML file with no build step and no framework. All working state lives in one global object, `S`. Controls in the sidebar call a handler; the handler writes to `S` (a few display settings stay in their checkbox or slider instead); the handler then calls `renderAll()`, which rebuilds the picture from `S`: it empties the SVG overlay, draws one element per visible table row, and rebuilds the legend, the filter chips and the list of visible sidebar sections. Nothing is drawn incrementally and nothing is saved until the user presses an export button. Files never leave the browser.
 
@@ -45,7 +48,7 @@ About 4,500 lines, in this order:
 | Part | What is in it |
 |------|---------------|
 | `<head>` | Title, one external script (`html2canvas` from cdnjs, used only for snapshots), and all CSS in one `<style>` block. |
-| `<body>` markup | The sidebar (`#sidebar`) with one `.section` per panel, the main area with the plot frame (`#plotFrame` → `#mapStage` → `#mapZoomWrap` → `#bgImage` + `#overlay`), the tooltip, the off-screen legend staging box, and one modal (`#modalOverlay`). Controls are wired with inline `onclick=` / `onchange=` attributes. |
+| `<body>` markup | The sidebar (`#sidebar`, hidden by CSS) with one `.section` per panel, the main area with the map header (instruction line, **Undo**, **Finish**) and the plot frame (`#plotFrame` → `#mapStage` → `#mapZoomWrap` → `#bgImage` + `#overlay`), the tooltip, the off-screen legend staging box, the record modal (`#modalOverlay`, no longer opened) and the Finish window (`#finishOverlay`). Controls are wired with inline `onclick=` / `onchange=` attributes. |
 | `<script>` | Everything else. One classic script, not a module, so every function and top-level variable is a global. That is what lets inline handlers call them, and what lets the tests read `S` from outside. |
 
 ### Script section order
@@ -54,7 +57,7 @@ The script is divided by banner comments (`// ====` lines). Search for the banne
 
 | Banner | Holds what the title says | Also holds |
 |--------|---------------------------|-----------|
-| CONSTANTS & COLUMN SCHEMA | Palettes, shape list, column prefixes, name patterns, colour ramps, shape path builders | |
+| CONSTANTS & COLUMN SCHEMA | Palettes, shape list, column prefixes, name patterns, colour ramps, shape path builders | The participant page's constants (`DEFAULT_INSTRUCTIONS`, `LOCK_TRUE`, `ITEM_NOTE_MS`, `SESSION_KEY_PREFIX`) |
 | STATE | The `S` literal, `MAX_UNDO`, `ZOOM_MIN` / `ZOOM_MAX`, `mkPt()` | |
 | MAP ZOOM & PAN | Zoom, pan, plot size presets | Dragging the zoom bar and the on-map legend panel |
 | CSV PARSING | Delimiter detection, CSV and JSON parsing | |
@@ -69,6 +72,7 @@ The script is divided by banner comments (`// ====` lines). Search for the banne
 | PLOT TITLE & AXIS LABELS | Editable labels | `renderAll()`, `updateMeta()`, jitter, graticule, window listeners, the legend |
 | TOOLTIP & MODAL | Tooltip, record editor, record viewer, keyboard listener | |
 | EXPORT | CSV, snapshot PNG | `escHtml()`, `escAttr()`, `setStatus()` |
+| PARTICIPANT SESSION | Click to play, locked items, the session log, Finish ([section 16](#16-the-participant-page)) | |
 | DEMO DATASETS | The two demos | Example-page loading, and the last lines of the script (start-up) |
 
 ## 3. What runs when the page opens
@@ -77,14 +81,14 @@ The script runs top to bottom once. Most of it only defines functions. These par
 
 1. Constants and `S` are created.
 2. `initZoomBarDrag`, `initLegendPanelDrag` and `initMapNavigation` run (they are immediately-invoked functions) and attach mouse and wheel listeners.
-3. Listeners are attached to the drop zone (`fileDrop`), the hidden file inputs (`fileInput`, `#bgInput`, `#mediaFolderInput`, `#vizConfigInput`) and the main area. All of them end in `handleFiles()`, except `#bgInput` → `setBackgroundFromFile()` and `#vizConfigInput` → `importVisualizationConfigFromFile()`.
-4. A click listener is attached to `#overlay` (placing calibration markers, adding points).
-5. `resize` and `beforeunload` listeners are attached to `window`; a `keydown` listener to `document`.
+3. Listeners are attached to the drop zone (`fileDrop`) and the file inputs (`fileInput`, `#bgInput`, `#mediaFolderInput`, `#vizConfigInput`), all in the hidden sidebar. They end in `handleFiles()`, except `#bgInput` → `setBackgroundFromFile()` and `#vizConfigInput` → `importVisualizationConfigFromFile()`. The main area gets `dragover` and `drop` listeners that only cancel the event, so a file dropped on the page is ignored instead of replacing it.
+4. A click listener is attached to `#overlay` (placing three-point calibration markers; adding points is gone).
+5. `resize` and `beforeunload` listeners are attached to `window` (`beforeunload` asks only when `sessionNeedsDownload()`); a `keydown` listener to `document`. Under PARTICIPANT SESSION, `itemPlayer` is created with its `ended` and `error` listeners.
 6. Last lines: `restoreSectionCollapsePrefs()` reads which sidebar sections were collapsed from `localStorage` (key `SECTION_COLLAPSE_KEY`).
-7. If `window.PLEW_HUGO` is set (the page was built by Hugo), the "Example datasets" and "User guide" links are shown and pointed at `window.PLEW_EXAMPLES_INDEX` and `window.PLEW_GUIDE`.
-8. If `window.PLEW_EXAMPLE` is set (an example page), `showDatasetLoading()` shows the banner and `loadRemoteExample()` starts; when it finishes, `loadRemoteSetup()` runs if `window.PLEW_SETUP` is set; `hideDatasetLoading()` always runs at the end.
+7. If `window.PLEW_HUGO` is set (the page was built by Hugo), the "Example datasets" and "User guide" links in the hidden sidebar are pointed at `window.PLEW_EXAMPLES_INDEX` and `window.PLEW_GUIDE`, when those are set. The start page sets neither.
+8. If `window.PLEW_EXAMPLE` is set (the start page or an example page), `showDatasetLoading()` shows the banner, `#emptyStateText` says "Loading the dataset…", and `loadRemoteExample()` starts; when it finishes, `loadRemoteSetup()` runs if `window.PLEW_SETUP` is set, then `restoreSession()`. On failure `#emptyStateText` says "Could not load the dataset…". `hideDatasetLoading()` always runs at the end.
 
-Nothing is drawn until a table and a background exist. Opening the file directly therefore shows the empty state and waits.
+Nothing is drawn until a table and a background exist. Opening the file directly therefore shows the empty state, whose text explains that the page must be opened through its web link.
 
 ### Where the `window.PLEW_*` values come from
 
@@ -102,7 +106,7 @@ Declared once under the STATE banner. Grouped here by purpose.
 |-------|-------|-----------|-------|
 | `S.headers` | Column names, in file order | `ingestCSV()` | The full header text, prefix included (`dim::language`). |
 | `S.data` | Array of row objects keyed by header; every value is a string | `ingestCSV()`, edits, undo/redo | Each row also has `_index`, kept equal to its array position by `reindexData()`. |
-| `S.cols` | Per column: `{ role, numeric, uniq }` | `classifyColumns()` only | A cache. Must be rebuilt after any change to cells or roles. |
+| `S.cols` | Per column: `{ role, numeric, uniq }` | `classifyColumns()` only | A cache. Must be rebuilt after any change to cells or roles. Roles: `loc`, `dim`, `med`, `desc`, `res`, `lock`, `auto`. |
 | `S.originalData` | Copy of the rows as loaded | `ingestCSV()` | Used only by `resetAllChanges()`. |
 | `S.datasetName` | File name of the table | `handleFiles()`, demos | Basis for export file names. |
 | `S.skipped` | Count of rows with non-numeric coordinates | `onLocChange()` | Shown in the meta line. |
@@ -126,7 +130,8 @@ Declared once under the STATE banner. Grouped here by purpose.
 | `S.enc` | `color:{col,type,ramp,catColors}`, `size:{col,type,minPx,maxPx,catSizes}`, `shape:{col,catShapes}` | `autoAssignEncodings()`, `onEncChange()`, `setEncType()`, the `setCat…` functions |
 | `S.filters` | `{ header: { value: true/false } }` for the current categorical encoding columns only | `syncFilters()`, `setFilter()`, `setFilterAll()` |
 | `S.speakerFilter` | `{ multiOnly, selected:Set }` | The speaker panel functions |
-| `S.labels` | `{ title, xAxis, yAxis, mode }`, mode is `attached` or `fixed` | `commitLabelEdit()`, `onLabelsModeChange()` |
+| `S.labels` | `{ title, xAxis, yAxis, mode }`, mode is `attached` or `fixed` | `applyVisualizationConfig()`; `commitLabelEdit()` and `onLabelsModeChange()` are no longer reachable (the labels are not editable) |
+| `S.instructions` | The participant instruction line; `''` means `DEFAULT_INSTRUCTIONS` | `applyVisualizationConfig()` (setup field `instructions`); shown by `renderAll()` |
 
 **Background and media**
 
@@ -148,7 +153,7 @@ Declared once under the STATE banner. Grouped here by purpose.
 | `S.zoomBarPos`, `S.legendPanelPos` | Dragged positions of the zoom bar and on-map legend; `null` means default corner |
 | `S.legendPanelMinimized`, `S.legendPanelMode`, `S.legendSnapOptsOpen` | On-map legend: minimised (set only by `setMapLegendMinimized()`; saved in the setup file), edit/snapshot-preview mode, options row open |
 | `S.snapLegendLayout`, `S.snapLegendTheme` | Legend placement (`side` / `bar`) and frame (`dark` / `light` / `custom`) in Snapshot PNG |
-| `S._legendInteractiveHtml` | The last interactive legend HTML, reused for the on-map copy |
+| `S._legendHtml` | The read-only legend HTML built once per redraw by `renderLegend()`, reused for the on-map copy |
 
 **Edit history and selection**
 
@@ -156,8 +161,10 @@ Declared once under the STATE banner. Grouped here by purpose.
 |-------|-------|
 | `S.undoStack`, `S.redoStack` | Actions of type `fields` (list of old/new values), `add` or `delete`; capped at `MAX_UNDO` |
 | `S.changeLog` | Human-readable list of edits with timestamps |
-| `S.compare` | `{ a, b }` row indices in the two comparison slots |
-| `S.marked` | `Set` of marked row indices |
+| `S.compare` | `{ a, b }` row indices in the two comparison slots. No longer set by a click; stays empty |
+| `S.marked` | `Set` of marked row indices. No longer set; stays empty |
+| `S.playingIndex` | `_index` of the row whose sound is playing, or `null`. Set by `playRowAudio()`, cleared by `stopRowAudio()` |
+| `S.session` | The participant log: `{ started, participant, events, lastChange, downloads:{ results, log } }`. Reset by `ingestCSV()`, written by `logSession()`, saved by `saveSession()`, put back by `restoreSession()` |
 | `S.editingRow`, `S.editingIsNew` | The row open in the editor, and whether it was just created |
 
 **Created on first use** (not in the literal): `S.stackInfo` (which rows share a location; rebuilt every redraw), `S._speakerStats` (speaker → rows; cleared every redraw), `S.wavePeaks` and `S.audioCtx` (waveform cache and audio context for the TextGrid view).
@@ -177,18 +184,23 @@ Declared once under the STATE banner. Grouped here by purpose.
 | `panState`, `mapDidPan` | Map pan in progress; whether the last mouse-down turned into a pan (suppresses the click that follows) |
 | `zoomBarDrag`, `legendPanelDrag` | Panel drags in progress |
 | `zoomRerenderRAF` | Pending animation-frame id for the redraw after a zoom step |
+| `DEFAULT_INSTRUCTIONS` | The instruction line shown when the setup file has none |
+| `LOCK_TRUE` | The `lock::` cell values that mean locked: `true`, `yes`, `1`, `x`, any case |
+| `ITEM_NOTE_MS` | How long a "No sound" note stays (2,000 ms) |
+| `SESSION_KEY_PREFIX` | Start of the `sessionStorage` key, followed by the dataset's file name |
+| `itemPlayer` | The one `Audio` element that plays item sounds |
 
 ### 4.3 State that lives in the page, not in `S`
 
 Read from the control every time it is needed:
 
 - **Display:** `#baseSize`, `#opacity`, `#strokeChk`, `#ringChk`, `#gratChk`, `#jitterChk`, `#zoomScaleChk`, `#mapLegendChk`. Collected by `displaySnapshot()` for the setup file.
-- **Edit modes:** `#dragChk` (`dragModeOn()`), `#addChk` (`addModeOn()`).
+- **Edit modes (inert):** `#dragChk` and `#addChk` are still saved and restored by the setup file, but nothing reads them any more. Whether a point drags is decided per row by `rowLocked()`; adding points is gone.
 - **Size range and ramp:** `#sizeMin`, `#sizeMax`, `#rampSel`, `#rampA`, `#rampB`. `onEncChange()` copies the first three into `S.enc`; `sizeFor()` and `activeRamp()` also read the controls directly.
 - **Edge values:** `#edgeL`, `#edgeR`, `#edgeT`, `#edgeB`. `applyCalibration()` copies them into `S.calib.edges`. Code that sets a calibration writes the inputs first, then calls `applyCalibration()`.
 - **Snapshot options:** the four `#snapInclude…Chk` boxes and `#snapLegendBgColor`.
 
-Outside the page: `localStorage` holds only the collapsed state of sidebar sections.
+Outside the page: `localStorage` holds the collapsed state of sidebar sections; `sessionStorage` holds the participant's moves and log for the current tab (`saveSession()`).
 
 ## 5. The main call paths
 
@@ -276,8 +288,8 @@ applyCalibration
 
 ```
 renderAll
-├─ show / hide sidebar sections   (table loaded → image set → calibration valid)
-├─ empty-state text, #mapStage and #mapHeader visibility
+├─ show / hide sidebar sections   (table loaded → image set → calibration valid; the sidebar itself is hidden)
+├─ empty-state, #mapStage and #mapHeader visibility; #instructionLine ← S.instructions or DEFAULT_INSTRUCTIONS
 ├─ renderLabels → syncLabelEl
 ├─ #overlay: set viewBox to the image size, remove everything
 ├─ S._speakerStats = null
@@ -294,9 +306,11 @@ renderAll
 │  ├─ shapeFor → shapeForValue → defaultShapeForCategory → legendCategories
 │  ├─ shapeEl → shapePathD
 │  ├─ colorFor → colRange + lerpColor + activeRamp, or legendCategories
-│  └─ listeners: showTooltip / moveTooltip / hideTooltip, and startPointDrag or onPointClick
+│  ├─ classes: draggable or locked (rowLocked), playing (S.playingIndex); data-row = _index
+│  └─ listeners: showTooltip / moveTooltip / hideTooltip; locked → lockGlyph + click → onPointClick;
+│                 otherwise mousedown → startPointDrag (a press without movement calls onPointClick)
 │  renderMemo = null                        ← memo off
-├─ renderLegend → buildLegendHtml, renderMapLegendContent, syncLegendSnapFootUi
+├─ renderLegend → buildLegendHtml (read-only, once), renderMapLegendContent, syncLegendSnapFootUi
 ├─ renderFilters → syncFilters → syncCatSizes, syncCatShapes
 ├─ renderSpeakerFilter
 └─ updateMeta
@@ -313,9 +327,10 @@ loadRemoteExample
 ├─ handleFiles(files)        the same path as a manual drop (5.1)
 └─ useBlankFrame             if no image arrived
 then: loadRemoteSetup → applyVisualizationConfig (5.8)
+then: restoreSession          moves and log saved earlier in this tab (section 16)
 ```
 
-Any failed fetch rejects the whole load; the caller shows "Could not load the example dataset."
+Any failed fetch rejects the whole load; the caller writes "Could not load the example dataset." to the hidden sidebar status and "Could not load the dataset…" to `#emptyStateText`, which participants see.
 
 ### 5.8 A setup file is applied: `applyVisualizationConfig(cfg)`
 
@@ -329,7 +344,7 @@ applyVisualizationConfig
 ├─ S.enc ← cfg.enc → populateEncSelectors → onEncChange
 ├─ S.filters, S.speakerFilter
 ├─ applyDisplaySnapshot → onDisplayChange
-├─ S.labels
+├─ S.instructions (if cfg.instructions is a string), S.labels
 ├─ switchBasemap(cfg.activeBasemapId)
 └─ renderColumnRoles, renderAll
 ```
@@ -343,7 +358,7 @@ It does nothing if no table is loaded.
 For every header, in this order of precedence:
 
 1. An entry in `S.roleOverrides`.
-2. A prefix (`parsePrefix()` against `COLUMN_PREFIXES`): `loc`, `dim`, `med`, `desc`, `res`.
+2. A prefix (`parsePrefix()` against `COLUMN_PREFIXES`): `loc`, `dim`, `med`, `desc`, `res`, `lock` (written `lock::` or `LOCK::`).
 3. A media-like name (`isMediaName()`, using `MEDIA_URL_PATTERNS`) → `med`.
 4. A name in `DESC_LIKE` → `desc`.
 5. Otherwise `auto`.
@@ -353,7 +368,7 @@ It also records `numeric` (every non-empty value passes `Number()`) and `uniq` (
 ### 6.2 First guesses
 
 - **X and Y** (`guessLocColumns()`): `loc::` columns by name pattern (lon/lng/x, lat/y), then any numeric column by the same patterns, then the first two `loc::` columns, then the first two numeric columns.
-- **Encodings** (`autoAssignEncodings()` over `encCandidates()`): candidates exclude X, Y, the `loc`/`med`/`desc`/`res` roles, `auto` columns whose name contains one of `RESERVED_COLUMNS`, and `auto` text columns where every value is unique (ID-like). `dim::` columns sort first. Colour gets the first text candidate, else the first numeric one. Shape gets another text candidate with at most 8 values. Size starts empty.
+- **Encodings** (`autoAssignEncodings()` over `encCandidates()`): candidates exclude X, Y, the `loc`/`med`/`desc`/`res`/`lock` roles, `auto` columns whose name contains one of `RESERVED_COLUMNS`, and `auto` text columns where every value is unique (ID-like). `dim::` columns sort first. Colour gets the first text candidate, else the first numeric one. Shape gets another text candidate with at most 8 values. Size starts empty.
 
 ### 6.3 Where a row goes: `dataToPixel(x, y)`
 
@@ -429,23 +444,24 @@ Every edit path does the same four things: change `S.data`, push an undo action 
 
 | Edit | Entry point | Undo action |
 |------|-------------|------------|
-| Edit fields | `openRecordEditor()` → `saveRecordEditor()` | `fields` |
-| Move a point | `startPointDrag()` (drag mode on); writes X and Y on every mouse move | `fields` |
-| Add a point | click on `#overlay` (add mode on) → `createBlankRow()` → editor with `isNew` | `add`, pushed on save; `cancelRecordEditor()` removes the row |
-| Delete a point | `deleteEditingRow()` | `delete`, with the row and its position |
+| Move a point | `startPointDrag()` (any row that `rowLocked()` does not lock); writes X and Y on every mouse move; on release also `logSession('move')` | `fields` |
+| Edit fields | `openRecordEditor()` → `saveRecordEditor()`. No longer reachable from the page | `fields` |
+| Delete a point | `deleteEditingRow()`, in the editor. No longer reachable | `delete`, with the row and its position |
 
-`undo()` and `redo()` replay those actions through `applyFieldChanges()`, then `reindexData()`, `classifyColumns()`, `updateUndoUI()`, `renderAll()`. `resetAllChanges()` restores `S.originalData` via `cloneRows()`. `rowByIndex()` looks a row up by `_index`.
+`undo()` and `redo()` replay those actions through `applyFieldChanges()`, then `reindexData()`, `classifyColumns()`, `updateUndoUI()` (which also enables or disables the **Undo** button, `#participantUndoBtn`), `renderAll()`, and `logSession('undo' | 'redo')`. The `add` action type is still handled but nothing pushes it any more. `resetAllChanges()` restores `S.originalData` via `cloneRows()`. `rowByIndex()` looks a row up by `_index`.
 
-The editor form is built from the headers: `excludeFromEditor()` drops media and reserved columns, `isLongTextColumn()` picks a `<textarea>`, `isCategoricalPickField()` adds a pick-or-type list from `categoricalFieldOptions()` (`fieldListId()` names the list; `isCategoricalEncodingCol()` says whether the column drives an encoding). X and Y are read-only there. `titleColumn()` chooses the field to focus and the default name for a new point.
+The editor form is built from the headers: `excludeFromEditor()` drops media and reserved columns, `isLongTextColumn()` picks a `<textarea>`, `isCategoricalPickField()` adds a pick-or-type list from `categoricalFieldOptions()` (`fieldListId()` names the list; `isCategoricalEncodingCol()` says whether the column drives an encoding). X and Y are read-only there. `titleColumn()` chooses the field to focus.
 
 Not undoable: column role changes, legend overrides, filters, calibration, labels and transcript corrections.
 
 ## 9. The record window, media and transcripts
 
-One modal (`#modalOverlay`) shows four different things: the record (`openModal()`), the editor (`openRecordEditor()`), the comparison (`renderCompareModal()`), and a new point. `closeModal()` closes any of them and stops playback.
+**Not reachable on the participant page.** A click now plays the point's sound ([section 16](#16-the-participant-page)); this section describes code that stays in the file until a clean-up removes it (see `REVIEW-FINDINGS.md`). `getRowMedia()` and `resolveMediaUrl()` are still used, to find the sound.
+
+One modal (`#modalOverlay`) shows three different things: the record (`openModal()`), the editor (`openRecordEditor()`) and the comparison (`renderCompareModal()`). `closeModal()` closes any of them and stops playback.
 
 - **Which fields show:** `modalTableKeys()` (order from `S.columnRecordOrder`, minus hidden columns and `excludeFromModal()`). The title comes from `modalTitle()`. The tooltip uses `excludeFromTooltip()` and shows the first five remaining fields.
-- **Clicks:** `onPointClick()` decides by modifier key: plain → view (slot A), Shift → edit, Alt → compare as slot B, Ctrl/Cmd → `toggleMarked()`. Slot display: `updateCompareSlotBar()`, `getCompareSlotLabel()`, `clearCompareSlot()`, `clearCompareSlots()`, `recordMediaBlock()`.
+- **Clicks:** `onPointClick()` now always calls `playRowAudio()`; modifier keys do nothing. Slot display, still in the code: `updateCompareSlotBar()`, `getCompareSlotLabel()`, `clearCompareSlot()`, `clearCompareSlots()`, `recordMediaBlock()`.
 - **Media:** `getRowMedia()` collects every media column with a value; the type comes from the column name (`MEDIA_TYPE_HINTS`) or the file ending (`inferMediaTypeFromUrl()`). `resolveMediaUrl()` looks the file name up in `S.media`; `toYouTubeEmbed()` turns YouTube links into embeds. `mediaHTML()` builds the player, `switchMediaTab()` switches between several, `bindMediaPlaybackHints()` shows a hint when audio fails to play.
 - **Same speaker:** when a speaker column exists, the record lists that speaker's other rows and offers `focusSpeaker()`.
 
@@ -473,6 +489,8 @@ fillAlignViewer
 
 | Button | Function | File name | Contents |
 |--------|----------|-----------|----------|
+| Download results (CSV), Finish window | `downloadResultsCSV()` → `generateCSV()` | `<code>-<name>-results.csv` | As Save to CSV, below |
+| Download log, Finish window | `downloadSessionLog()` → `buildSessionLog()` | `<code>-<name>-log.json` | The session log ([section 16](#16-the-participant-page)) |
 | Save to CSV | `downloadCSV()` → `generateCSV()` | `<name>-calibrated.csv` | Headers through `displayRolePrefix()`, cells through `csvCell()`, plus the calibration row from `buildCalibPayload()` when calibration is valid |
 | Snapshot PNG | `downloadSnapshot()` | `<name>-snapshot.png` | Background + a serialised copy of `#overlay` on a canvas at image resolution (`loadImage()`); labels in the margins; legend via `captureLegendForSnapshot()` (`legendSnapshotScale()`, `html2canvas`) |
 | Export setup | `downloadVisualizationConfig()` → `buildVisualizationConfig()` | `plew-setup-<name>.json` | See below |
@@ -480,7 +498,7 @@ fillAlignViewer
 | 📷 Dark / Light | `snapshotModal()` | `<name>-record.png`, `-record-light.png` | The record window, via `html2canvas` |
 | Download ELAN / TextGrid | `downloadAlignFile()` | The transcript's own name | The corrected transcript |
 
-`exportBaseName()` derives `<name>` from `S.datasetName`; `triggerDownload()` clicks a temporary link.
+Only the first two rows can be reached on the participant page; the rest are sidebar or record-window buttons. `exportBaseName()` derives `<name>` from `S.datasetName`; `participantFileBase()` puts the participant code in front; `triggerDownload()` clicks a temporary link.
 
 ### The setup file (version 1)
 
@@ -494,24 +512,25 @@ fillAlignViewer
   display: { baseSize, opacity, stroke, zoomScale, ring, grat, jitter, drag, addPoint, mapLegend, mapLegendMinimized },
   roleOverrides, columnVisibility, columnRecordOrder,
   activeBasemapId,
-  labels:  { title, xAxis, yAxis, mode } }
+  labels:  { title, xAxis, yAxis, mode },
+  instructions }                     participant instruction line; optional, added by hand
 ```
 
 `display.mapLegendMinimized` is the on-map legend's minimised state (`S.legendPanelMinimized`), applied by `setMapLegendMinimized()`; a file without it leaves the legend as it is. Not in the file: the plot size preset, zoom and pan, panel positions, snapshot legend options, the custom ramp colours. The colour ramp name is written but not restored on import (finding B4 in `REVIEW-FINDINGS.md`).
 
 ### The legend
 
-`buildLegendHtml({ interactive, layout, theme })` produces all variants. `renderLegend()` builds the interactive one for the sidebar and stores it; `renderMapLegendContent()` puts either that or a static snapshot preview into the on-map panel (`applyMapLegendPreviewChrome()`, `wrapLegendSection()`, `shapeGlyph()`, `shapeSelectOptions()`, `legendStroke()`, `legendShapeStroke()`, `snapLegendThemeBg()`). The options row is driven by `snapLegendOpts()`, `legendPanelMode()`, `toggleLegendSnapOpts()`, `toggleSnapBelow()`, `cycleSnapFrame()`, `toggleLegendPreview()`, `onSnapLegendOptsChange()` and `syncLegendSnapFootUi()`.
+`buildLegendHtml({ interactive, layout, theme })` produces all variants. `renderLegend()` builds the read-only one once per redraw, puts it in the hidden sidebar and stores it in `S._legendHtml`; `renderMapLegendContent()` puts either that or a static snapshot preview into the on-map panel (`applyMapLegendPreviewChrome()`, `wrapLegendSection()`, `shapeGlyph()`, `shapeSelectOptions()`, `legendStroke()`, `legendShapeStroke()`, `snapLegendThemeBg()`). The options row is driven by `snapLegendOpts()`, `legendPanelMode()`, `toggleLegendSnapOpts()`, `toggleSnapBelow()`, `cycleSnapFrame()`, `toggleLegendPreview()`, `onSnapLegendOptsChange()` and `syncLegendSnapFootUi()`.
 
 ## 11. The interface, control by control
 
-Sidebar sections in page order. "Shown when" refers to the gates in `renderAll()`.
+**The whole sidebar is hidden by CSS on the participant page**, together with its toggle, the plot-size buttons and the legend's snapshot options. The table below says what each section's code does; none of it can be operated by a participant. Sidebar sections in page order. "Shown when" refers to the gates in `renderAll()`.
 
 | Section (`id`) | Shown when | Controls → handler |
 |----------------|-----------|--------------------|
 | Data input (`dataInputSection`) | Always | Drop zone and pickers → `handleFiles()`; Set background… → `setBackgroundFromFile()`; No background → `useBlankFrame()`; Demo buttons → `loadDemoALI()`, `loadDemoTOEIC()` (random data from `mulberry32()`) |
 | Export (`exportSection`) | Plot-ready | `downloadCSV()`, `downloadSnapshot()`, `downloadVisualizationConfig()`, Import setup → `importVisualizationConfigFromFile()`; snapshot checkboxes → `onSnapshotOptsChange()` (reads nothing; values are read at export time) |
-| Edit positions (`editSection`) | Plot-ready | Drag and add checkboxes → `onDisplayChange()` |
+| Edit positions (`editSection`) | Plot-ready | Drag and add checkboxes → `onDisplayChange()`; both now inert |
 | Edits (`changesSection`) | Table loaded | `undo()`, `redo()`, `resetAllChanges()`, `downloadChangeLog()` |
 | Column roles (`rolesSection`) | Table loaded | Built by `renderColumnRoles()`; role menu → `setColumnRole()`; eye → `toggleColumnVisible()` |
 | Location columns (`locSection`) | Table loaded | X, Y, Mercator → `onLocChange()` |
@@ -527,13 +546,17 @@ On the plot:
 |---------|---------|
 | Wheel, `+`, `−`, `⌂` | `mapZoomBy()`, `resetMapView()`; a redraw is queued by `scheduleZoomRerender()` |
 | Drag the map | listeners in `initMapNavigation`, gated by `canPanMap()` |
-| `1x` / `1.5x` / `2x` / `Fit` | `setStageSize()` → `updateStageSizeButtons()` |
+| `1x` / `1.5x` / `2x` / `Fit` (hidden) | `setStageSize()` → `updateStageSizeButtons()` |
 | Zoom bar grip | `initZoomBarDrag`; `applyZoomBarPos()`, `clampZoomBarPos()`, `resetZoomBarPos()` |
 | On-map legend grip and `−` | `initLegendPanelDrag`; `applyLegendPanelPos()`, `clampLegendPanelPos()`, `resetLegendPanelPos()`, `toggleMapLegend()` → `setMapLegendMinimized()` |
-| Title and axis labels | `commitLabelEdit()`, `labelKeydown()`, `handleLabelPaste()` |
-| Sidebar toggle, section headers | `toggleSidebar()`, `toggleSection()` (`readSectionCollapsePrefs()`, `writeSectionCollapsePrefs()`) |
+| Title and axis labels | Read-only (`contenteditable="false"`); `commitLabelEdit()`, `labelKeydown()`, `handleLabelPaste()` stay wired but do not fire |
+| Sidebar toggle, section headers (hidden) | `toggleSidebar()`, `toggleSection()` (`readSectionCollapsePrefs()`, `writeSectionCollapsePrefs()`) |
+| Click a point | `onPointClick()` → `playRowAudio()` |
+| Drag a point (not locked) | `startPointDrag()` |
+| **Undo** (map header) | `undo()` |
+| **Finish** (map header) | `openFinishPanel()`; in the window: `onParticipantCodeInput()`, `downloadResultsCSV()`, `downloadSessionLog()`, `closeFinishPanel()` |
 
-Keyboard (the `keydown` listener under TOOLTIP & MODAL): `Esc` closes the modal; `B` toggles the sidebar; `Ctrl/Cmd+Z` undo; `Ctrl/Cmd+Shift+Z` redo. Ignored while typing in a field, except `Esc`.
+Keyboard (the `keydown` listener under TOOLTIP & MODAL): `Esc` closes the record modal and the Finish window; `Ctrl/Cmd+Z` undo; `Ctrl/Cmd+Shift+Z` redo. Ignored while typing in a field, except `Esc`. The `B` shortcut for the sidebar is gone.
 
 ## 12. Things that bite
 
@@ -550,6 +573,10 @@ Keyboard (the `keydown` listener under TOOLTIP & MODAL): `Esc` closes the modal;
 11. **`html2canvas` may be absent.** It is loaded from a CDN. Every use checks `typeof html2canvas === 'undefined'` and degrades with a status message.
 12. **The demos set their calibration in a `setTimeout`.** They call `ingestCSV()` and `setBackground()`, then 60 ms later write edges and encodings. Code that changes load order should re-test both demos.
 13. **Dataset-specific names.** `handleFiles()` prefers a basemap named `alps-default`; the speaker panel keys on columns named `speaker` / `speaker_id` and `image` / `task` / `stimulus`; transcripts are matched through the literal column `med::audio`.
+14. **The sidebar is hidden, not removed.** `renderAll()`, `sizeFor()`, `displaySnapshot()` and others read its inputs (`#baseSize`, `#opacity`, the edge inputs, the encoding menus). Deleting its markup breaks the redraw. The setup file is how its values are set.
+15. **Two kinds of point listener.** A locked point has a `click` listener; any other point has only `mousedown` (`startPointDrag()`), which calls `onPointClick()` itself when the mouse did not move. Adding a `click` listener to draggable points would play the sound twice.
+16. **`markPlaying()` instead of `renderAll()` for the playing ring.** A sound can end during a drag; a full redraw then would replace the element being dragged. Points carry `data-row` for this.
+17. **Saved work is keyed by file name.** `restoreSession()` applies a save only if the row count and the X and Y columns match, and only by row position. A changed CSV with the same file name and the same number of rows would get the old moves, but only in a tab that was open before the change.
 
 ## 13. The files around the tool
 
@@ -558,18 +585,21 @@ Keyboard (the `keydown` listener under TOOLTIP & MODAL): `Esc` closes the modal;
 | `plew-map.html` | The tool. Works opened directly from disk. |
 | `how-it-works.html` | Standalone explainer page; names functions in its internals map. |
 | `hugo.toml` | Site config. `baseURL` is overridden by the deploy workflow. |
-| `layouts/index.html`, `layouts/_default/plew-map.html` | Serve the tool at `/` and `/plew-map/`: read `plew-map.html`, insert the `PLEW_HUGO`, `PLEW_EXAMPLES_INDEX`, `PLEW_GUIDE` script after `<body>`, plus a script that adds the "How it works" and "Code map" links under the user-guide link. |
-| `layouts/_default/example-map.html` | Same, plus `PLEW_EXAMPLE` (from the page's `manifest`) and `PLEW_SETUP` (from `setup`). |
+| `layouts/index.html` | The participant start page at `/`: reads `plew-map.html` and inserts a script after `<body>` that sets `PLEW_HUGO`, and `PLEW_EXAMPLE` and `PLEW_SETUP` from the `manifest` and `setup` front matter of `content/_index.md`. |
+| `content/_index.md` | Names the start page's dataset: `manifest` and `setup`, relative to `static/`. |
+| `static/dataset/` | The test study dataset: `study.csv` (40 rows from `static/examples/bozen-bolzano/`, 5 locked through `lock::locked`, audio in `med::audio`), `plew-setup-study.json` (the Bozen-Bolzano setup plus `instructions`), `manifest.json`. |
+| `layouts/_default/plew-map.html` | Serves the tool at `/plew-map/`, with no dataset: shows "No dataset loaded". Not linked. |
+| `layouts/_default/example-map.html` | Example pages: `PLEW_EXAMPLE` (from the page's `manifest`) and `PLEW_SETUP` (from `setup`). The examples are no longer linked and are due to be deleted. |
 | `layouts/_default/user-guide.html` | Renders a Markdown file from the repo root as a site page. Used for the user guide and this code map (front-matter `source`). |
 | `layouts/_default/how-it-works.html` | Serves `how-it-works.html` with site links filled in. |
 | `layouts/examples/list.html` | The example gallery. |
 | `content/*.md`, `content/examples/*.md` | One small front-matter file per page. |
 | `static/examples/<name>/` | Each example's `manifest.json` (`{"files":[…]}`), table, images, media, sidecars and optional setup JSON. |
-| `.github/workflows/hugo.yml` | Builds with Hugo 0.128.0 and deploys to GitHub Pages on every push to `main`. |
+| `.github/workflows/hugo.yml` | **Not in this repository yet.** In maplew it builds with Hugo 0.128.0 and deploys to GitHub Pages on every push to `main`. |
 | `tools/code-userguide-review.md` | The review procedure to follow after any change. |
 | `tools/checks/code-health.js` | Static checks: script parses, no orphans, handlers and ids exist, this document matches the code. |
-| `tools/checks/behaviour.js` | Browser tests: every example, both demos, and break tests for past fixes. |
-| `tools/checks/links.js` | Link check on a built site. |
+| `tools/checks/behaviour.js` | Browser tests: every example, both demos, the participant page (`PART-*`), and break tests for past fixes. |
+| `tools/checks/links.js` | Link check on a built site; also checks that the sidebar is hidden and that the start page loads its dataset. |
 | `CLAUDE.md`, `AGENTS.md` | Tell AI coding tools to follow the review procedure. |
 | `REVIEW-FINDINGS.md` | Known slow spots and bugs, with status. |
 
@@ -590,7 +620,7 @@ Every function in `plew-map.html`, grouped by the banner it sits under, in sourc
 - sidebar: `toggleSidebar`, `readSectionCollapsePrefs`, `writeSectionCollapsePrefs`, `toggleSection`, `restoreSectionCollapsePrefs`
 - undo and change log: `cloneRows`, `rowByIndex`, `pushUndoAction`, `applyFieldChanges`, `undo`, `redo`, `updateUndoUI`, `logChange`, `resetAllChanges`, `downloadChangeLog`
 - column roles: `renderColumnRoles`, `setColumnRole`, `toggleColumnVisible`, `displayRolePrefix`
-- clicks and comparison: `onPointClick`, `toggleMarked`, `getCompareSlotLabel`, `updateCompareSlotBar`, `clearCompareSlot`, `clearCompareSlots`, `modalTableKeys`, `renderCompareModal`, `recordMediaBlock`
+- clicks and comparison: `onPointClick`, `getCompareSlotLabel`, `updateCompareSlotBar`, `clearCompareSlot`, `clearCompareSlots`, `modalTableKeys`, `renderCompareModal`, `recordMediaBlock`
 - setup file: `displaySnapshot`, `applyDisplaySnapshot`, `buildVisualizationConfig`, `downloadVisualizationConfig`, `importVisualizationConfigFromFile`, `applyVisualizationConfig`
 - `snapshotModal`
 
@@ -616,8 +646,8 @@ Every function in `plew-map.html`, grouped by the banner it sits under, in sourc
 - value → visual: `hexToRgb`, `lerpColor`, `activeRamp`, `colorFor`, `defaultSizeForCategory`, `sizeFor`, `setCatSize`, `resetCatSizes`, `defaultShapeForCategory`, `shapeForValue`, `shapeFor`, `shapeSelectOptions`, `setCatShape`, `resetCatShapes`, `setCatColor`
 
 **RENDERING**
-- SVG and mouse: `shapeEl`, `moveShapeEl`, `clientToPixel`, `dragModeOn`, `addModeOn`, `startPointDrag`
-- rows and editor fields: `reindexData`, `titleColumn`, `createBlankRow`, `isLongTextColumn`, `excludeFromEditor`, `isCategoricalEncodingCol`, `legendCategories`, `computeLegendCategories`, `categoricalFieldOptions`, `isCategoricalPickField`, `fieldListId`
+- SVG and mouse: `shapeEl`, `moveShapeEl`, `clientToPixel`, `startPointDrag`
+- rows and editor fields: `reindexData`, `titleColumn`, `isLongTextColumn`, `excludeFromEditor`, `isCategoricalEncodingCol`, `legendCategories`, `computeLegendCategories`, `categoricalFieldOptions`, `isCategoricalPickField`, `fieldListId`
 
 **PLOT TITLE & AXIS LABELS**
 - labels: `onLabelsModeChange`, `syncLabelEl`, `renderLabels`, `commitLabelEdit`, `labelKeydown`, `handleLabelPaste`
@@ -629,6 +659,12 @@ Every function in `plew-map.html`, grouped by the banner it sits under, in sourc
 **TOOLTIP & MODAL** — `excludeFromTooltip`, `excludeFromModal`, `modalTitle`, `showTooltip`, `moveTooltip`, `hideTooltip`, `openRecordEditor`, `saveRecordEditor`, `cancelRecordEditor`, `deleteEditingRow`, `openModal`, `mediaHTML`, `bindMediaPlaybackHints`, `switchMediaTab`, `closeModal`
 
 **EXPORT** — `csvCell`, `buildCalibPayload`, `generateCSV`, `exportBaseName`, `triggerDownload`, `downloadCSV`, `onSnapshotOptsChange`, `loadImage`, `legendSnapshotScale`, `captureLegendForSnapshot`, `downloadSnapshot`, `escHtml`, `escAttr`, `setStatus`
+
+**PARTICIPANT SESSION**
+- locks: `lockColumn`, `rowLocked`, `lockGlyph`
+- playback: `rowAudioUrl`, `playRowAudio`, `stopRowAudio`, `markPlaying`, `showItemNote`
+- the log and the tab's saved copy: `logSession`, `sessionKey`, `saveSession`, `restoreSession`, `sessionNeedsDownload`
+- Finish: `openFinishPanel`, `closeFinishPanel`, `onParticipantCodeInput`, `participantFileBase`, `downloadResultsCSV`, `buildSessionLog`, `downloadSessionLog`
 
 **DEMO DATASETS** — `loadDemoALI`, `loadDemoTOEIC`, `mulberry32`, `showDatasetLoading`, `hideDatasetLoading`, `loadRemoteExample`, `loadRemoteSetup`
 
@@ -646,4 +682,57 @@ The documents were last checked against this exact version of the tool. The hash
 
 | File | Lines | Blob hash | Verified |
 |------|------:|-----------|----------|
-| `plew-map.html` | 4513 | `bc57b6a493d6988d7791199dd4b2a9e181e40180` | 2026-11-18 |
+| `plew-map.html` | 4710 | `9860e877c5f1733894b30c7b0271babcf1bf15c3` | 2026-12-15 |
+
+## 16. The participant page
+
+What this repository changed, in one place. Everything is under the PARTICIPANT SESSION banner unless named otherwise.
+
+### What a participant can do
+
+| Action | Path |
+|--------|------|
+| Open the link | `layouts/index.html` sets `PLEW_EXAMPLE` and `PLEW_SETUP` → `loadRemoteExample()` → `loadRemoteSetup()` → `restoreSession()` ([5.7](#57-an-example-page-loads-loadremoteexamplemanifesturl)) |
+| Click a point | `onPointClick()` → `playRowAudio()` |
+| Drag a point | `startPointDrag()`, refused when `rowLocked()`; on release `pushUndoAction()`, `logChange()`, `logSession('move')` |
+| **Undo**, Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z | `undo()`, `redo()`, each ending in `logSession()` |
+| **Finish** | `openFinishPanel()`; then `downloadResultsCSV()` and `downloadSessionLog()` |
+| Zoom and pan, move or minimise the legend | Unchanged ([section 11](#11-the-interface-control-by-control)) |
+
+Nothing else is reachable: the sidebar and its toggle, the plot-size buttons and the legend's snapshot options are hidden by CSS; the title and axis labels are not editable; the on-map legend is built read-only; a file dropped on the page is ignored; modifier keys on a click do nothing; there is no add-point mode.
+
+### Locked points
+
+`lockColumn()` is the first header whose role is `lock` (prefix `lock::` or `LOCK::`). `rowLocked(row)` is true when that column's cell matches `LOCK_TRUE` (`true`, `yes`, `1`, `x`, any case, surrounding spaces ignored). With no lock column nothing is locked. The `lock` role is excluded from encodings (`encCandidates()`), the tooltip, the record window and the editor, and is written back with its prefix by `generateCSV()`.
+
+In `renderAll()` a locked point gets the class `locked`, a `click` listener, and a padlock from `lockGlyph()` (an SVG group with `pointer-events:none`, so clicks reach the point). Any other point gets the class `draggable` and a `mousedown` listener. See items 15 and 16 of [Things that bite](#12-things-that-bite).
+
+### Playback
+
+`itemPlayer` is a single `Audio` element. `playRowAudio(row)`:
+
+1. If this row is playing, `stopRowAudio()` and stop.
+2. `stopRowAudio()` for any other row.
+3. `rowAudioUrl()`: the URL of the first media item of type `audio` from `getRowMedia()`. None → `showItemNote(row, 'No sound')`, `logSession('no-sound')`, stop.
+4. `S.playingIndex` ← the row; `markPlaying()`; `logSession('play')`; set the source and start playback.
+
+Failure arrives either as the player's `error` event or as a rejected promise from `itemPlayer.play`; whichever comes first clears `S.playingIndex`, so the other does nothing. `AbortError` (another point was clicked while this one loaded) is ignored. Either way the note says "Sound could not be played" and `play-error` is logged. `ended` calls `stopRowAudio()`. `showItemNote()` places a `div.item-note` in `#mapStage` to the right of the point (to the left if there is no room) and removes it after `ITEM_NOTE_MS`.
+
+### The session log and the tab's saved copy
+
+`S.session` = `{ started, participant, events, lastChange, downloads:{ results, log } }`, reset by `ingestCSV()`.
+
+- `logSession(type, row, extra)` appends `{ time, type, row, item, …extra }` (`row` counts from 1; `item` is `modalTitle(row)`), sets `lastChange` for `move`, `undo` and `redo`, then `saveSession()`.
+- `saveSession()` writes to `sessionStorage` under `sessionKey()` (`SESSION_KEY_PREFIX` + `S.datasetName`): the row count, X and Y column names, the rows whose X or Y differ from `S.originalData` as `[index, x, y]`, and `S.session`. Storage errors are swallowed.
+- `restoreSession()` runs once after the dataset and setup load. It applies the save only if the row count and the X and Y columns match, then calls `classifyColumns()` and `renderAll()`, refills the code box, and logs `reload`.
+- `sessionNeedsDownload()`: there is a `lastChange` and not both downloads happened after it. The `beforeunload` listener asks only then.
+
+`sessionStorage` lasts as long as the tab: a reload keeps the work, a new tab starts fresh.
+
+### Finish
+
+`#finishOverlay` reuses the modal styles. `onParticipantCodeInput()` stores the code in `S.session.participant`; `participantFileBase()` turns it into a file-name prefix (characters other than letters, digits, `-` and `_` become `_`, at most 40). `downloadResultsCSV()` logs the download, records its time, then saves `generateCSV()` as `<code>-<name>-results.csv`. `downloadSessionLog()` does the same with `buildSessionLog()` (`{ version:1, dataset, participant, started, exported, locX, locY, events }`) as `<code>-<name>-log.json`. Each download is logged before the log is built, so the log file records its own download.
+
+### What is still in the file but unreachable
+
+The record window, editor and comparison (section 9), the transcript viewer, the sidebar exports (Save to CSV, Snapshot PNG, Export and Import setup, Change log), the demos, the column-role editor, calibration controls, encoding controls and filter chips. The behaviour tests still exercise much of it directly. Removing it is listed in `REVIEW-FINDINGS.md`.

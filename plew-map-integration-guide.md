@@ -1,5 +1,8 @@
 # Adding plew-map to the PLeW site
 
+> **Kept for reference only.** This document describes a one-time setup of the full Maplew editor on the PLeW site. In this repository the tool is a participant page without those controls; see `README-plew-map.md`. Due to be removed (`REVIEW-FINDINGS.md`, R3).
+
+
 Goal: get `https://len-sprague.github.io/PLeW/plew-map/` live, with a button on the homepage (`https://len-sprague.github.io/PLeW/`) linking to it.
 
 This was tested with a local Hugo build (v0.123.7, close to the repo's pinned v0.128.0 in `.github/workflows/hugo.yml`) against a clone of `len-sprague/PLeW`. The build succeeded, `/plew-map/` rendered correctly, the homepage button resolved to `/PLeW/plew-map/`, and the page's own "back to PLeW" link resolved to `/PLeW/`. No changes are needed to `hugo.toml` or the deploy workflow — pushing to `main` already builds and publishes everything under `content/` and `layouts/`.

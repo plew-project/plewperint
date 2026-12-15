@@ -9,7 +9,8 @@
  * <a href> as the browser resolves it checks that: a same-host link stays inside the sub-folder,
  * answers 200, and (if it has a #fragment) the target page has an element with that id; a link to
  * a file of this repository on GitHub names a path that exists in the working tree.
- * Also checks that the tool's sidebar links, which are added by script, are present.
+ * Also checks that the tool's sidebar is hidden (it is a participant page) and that the start page
+ * loads the dataset named in content/_index.md.
  * Other outside links are listed, not fetched. Needs Node 18+ and Playwright. Exit code 1 on any FAIL.
  */
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -49,8 +50,15 @@ const server = http.createServer((req, res)=>{
     if (!resp || !resp.ok()){ fail(pg, '(page)', base + pg, 'page did not load'); await p.close(); continue; }
     await p.waitForTimeout(300);
     if (pg === '' || pg === 'plew-map/' || pg.startsWith('examples/') && pg !== 'examples/'){
-      const nav = await p.evaluate(()=>['examplesNav', 'guideNav', 'howNav', 'codeMapNav'].filter(id=>{ const e = document.getElementById(id); return !e || getComputedStyle(e).display === 'none'; }));
-      if (nav.length) fail(pg, '(sidebar)', nav.join(', '), 'sidebar link missing or hidden');
+      // The tool is a participant page: no sidebar, so no sidebar links, on any page that shows it.
+      const shown = await p.evaluate(()=>{ const e = document.getElementById('sidebar'); return !!e && getComputedStyle(e).display !== 'none'; });
+      if (shown) fail(pg, '(sidebar)', '#sidebar', 'the sidebar is visible on a participant page');
+    }
+    if (pg === ''){
+      // The start page must load the study dataset named in content/_index.md, from inside the sub-folder.
+      const rows = await p.waitForFunction(()=>typeof S !== 'undefined' && S.data.length && document.querySelectorAll('#overlay .pt-shape').length, null, { timeout:30000 })
+        .then(()=>p.evaluate(()=>S.data.length)).catch(()=>0);
+      if (!rows) fail(pg, '(dataset)', 'content/_index.md manifest', 'the start page did not load its dataset');
     }
     const links = await p.evaluate(()=>[...document.querySelectorAll('a[href]')].map(a=>({ text:a.textContent.trim().slice(0, 40), href:a.href, raw:a.getAttribute('href') })));
     for (const l of links){
