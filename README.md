@@ -98,7 +98,7 @@ In the CSV, a `lock::` column locks items: `TRUE`, `yes`, `1` or `x` means locke
 
 ## Publishing
 
-The site is meant for GitHub Pages, built with Hugo 0.128.0. **The deploy workflow (`.github/workflows/hugo.yml`) is not in this repository yet**; until it is added and Pages is set to "GitHub Actions" in the repository settings, nothing is published. Once it is, every push to `main` rebuilds the site, and the study page is at:
+The site is meant for GitHub Pages, built with Hugo 0.128.0. The deploy workflow, `.github/workflows/hugo.yml`, rebuilds and publishes the site on every push to `main`; it needs Settings → Pages → Source set to "GitHub Actions". To publish again without a change, open the **Actions** tab, choose "Deploy site to GitHub Pages" and press **Run workflow**. The study page is at:
 
 ```
 https://plew-project.github.io/plewperint/

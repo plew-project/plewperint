@@ -193,7 +193,7 @@ hugo --destination /tmp/maplew-site --baseURL http://127.0.0.1:8770/maplew/ --cl
 node tools/checks/links.js /tmp/maplew-site
 ```
 
-Use the Hugo version in `.github/workflows/hugo.yml` (0.128.0; in this repository the workflow is not there yet, see R1 in `REVIEW-FINDINGS.md`). A build that prints `ERROR`, or a new `WARN`, is a finding. The link check opens the start page, `/plew-map/`, the gallery, each guide page and one example; a link that leaves the sub-folder, does not answer 200, or points at a missing `#anchor` is a finding. It also confirms that the sidebar is hidden on every page that shows the tool, and that the start page loads its dataset.
+Use the Hugo version in `.github/workflows/hugo.yml` (0.128.0). A build that prints `ERROR`, or a new `WARN`, is a finding. The link check opens the start page, `/plew-map/`, the gallery, each guide page and one example; a link that leaves the sub-folder, does not answer 200, or points at a missing `#anchor` is a finding. It also confirms that the sidebar is hidden on every page that shows the tool, and that the start page loads its dataset.
 
 In layouts, `{{ "/" | relURL }}` does **not** stay inside the sub-folder. Use `{{ .Site.Home.RelPermalink }}` for the home page and paths without a leading slash (`{{ "user-guide/" | relURL }}`) for the rest.
 

@@ -19,6 +19,8 @@ The tool is now a page for study participants. The full editor stays in the orig
 - **Undo** and **Finish** buttons above the map. **Finish** asks for a participant code and offers **Download results (CSV)** (final positions plus the calibration row) and **Download log** (JSON: every play, move, undo, redo, reload and download, with times).
 - **Work survives a reload.** Moves, the log and the participant code are kept in the browser tab.
 
+- **Publishing.** `.github/workflows/hugo.yml` builds the site with Hugo 0.128.0 and deploys it to GitHub Pages on every push to `main` (fixes R1).
+
 ### Developer tooling
 - `behaviour.js`: eleven `PART-*` checks for the participant page; `SMOKE-record-and-edit` now expects no record window on click.
 - `links.js`: checks that the sidebar is hidden and that the start page loads its dataset, instead of looking for sidebar links.

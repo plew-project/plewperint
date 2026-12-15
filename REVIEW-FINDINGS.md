@@ -26,7 +26,7 @@ For a picture of how the pieces fit together, see the [How it works](how-it-work
 | [P7](#p7-transcript-playback-touches-every-segment-on-every-frame) | Transcript playback re-checks every segment on every animation frame | Speed | 1,268 class toggles per frame on the DoReCo sample | Small |
 | [S1–S8](#streamlining) | Duplicated or dataset-specific code, three calibration carriers, no-op handlers | Streamlining | Harder to maintain and to explain | Varies |
 | [D1–D9](#documentation-mismatches) | Docs that disagree with the code | Docs | Fixed in this PR where the code settles it, listed where it needs your call | Done or flagged |
-| [R1](#r1-no-deploy-workflow) | The GitHub Pages deploy workflow is not in this repository | Setup | Nothing is published yet | Small |
+| [R1](#r1-no-deploy-workflow) | The GitHub Pages deploy workflow was not in this repository | Setup | Nothing was published | Fixed |
 | [R2](#r2-no-touch-dragging) | Points cannot be dragged on a touch screen | Planned | Tablet and phone participants can listen but not move | Medium |
 | [R3](#r3-copied-examples-still-in-the-repository) | The seven copied example pages and their files are still in the repository | Clean-up | About 150 files, unlinked | Small |
 | [R4](#r4-unreachable-editor-code) | The record window, transcript viewer, sidebar and demos are unreachable but still in `plew-map.html` | Clean-up | A larger file to read and maintain | Large |
@@ -268,7 +268,7 @@ Found while turning the tool into a participant page, December 2026. The checks 
 
 ### R1. No deploy workflow
 
-`README.md` (as copied from maplew) and `CODE-MAP.md` described `.github/workflows/hugo.yml`, which builds the site with Hugo 0.128.0 and deploys it to GitHub Pages. The file is not in this repository; the copy did not include `.github/`. Until it is added, and Pages is set to "GitHub Actions" in the repository settings, nothing is published. The documents now say so. **Open.**
+`README.md` (as copied from maplew) and `CODE-MAP.md` described `.github/workflows/hugo.yml`, which builds the site with Hugo 0.128.0 and deploys it to GitHub Pages. The file is not in this repository; the copy did not include `.github/`. Until it is added, and Pages is set to "GitHub Actions" in the repository settings, nothing is published. **Fixed, December 2026:** `.github/workflows/hugo.yml` added (Hugo 0.128.0 extended, official Pages actions, runs on push to `main` and by hand). Pages is set to "GitHub Actions".
 
 ### R2. No touch dragging
 

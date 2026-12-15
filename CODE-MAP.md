@@ -595,7 +595,7 @@ Keyboard (the `keydown` listener under TOOLTIP & MODAL): `Esc` closes the record
 | `layouts/examples/list.html` | The example gallery. |
 | `content/*.md`, `content/examples/*.md` | One small front-matter file per page. |
 | `static/examples/<name>/` | Each example's `manifest.json` (`{"files":[…]}`), table, images, media, sidecars and optional setup JSON. |
-| `.github/workflows/hugo.yml` | **Not in this repository yet.** In maplew it builds with Hugo 0.128.0 and deploys to GitHub Pages on every push to `main`. |
+| `.github/workflows/hugo.yml` | Builds the site with Hugo 0.128.0 extended and deploys it to GitHub Pages on every push to `main` (or by hand: **Run workflow**). Sets `--baseURL` from the Pages address. No `--minify`: it would rewrite the tool's inline script. |
 | `tools/code-userguide-review.md` | The review procedure to follow after any change. |
 | `tools/checks/code-health.js` | Static checks: script parses, no orphans, handlers and ids exist, this document matches the code. |
 | `tools/checks/behaviour.js` | Browser tests: every example, both demos, the participant page (`PART-*`), and break tests for past fixes. |
