@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "locX": "x",
+  "locY": "y",
+  "mercator": false,
+  "calib": {
+    "mode": "edges",
+    "mercator": false,
+    "locX": "x",
+    "locY": "y",
+    "L": 0,
+    "R": 1500,
+    "T": 0,
+    "B": 960
+  },
+  "enc": {
+    "color": {
+      "col": "kind",
+      "type": "categorical",
+      "ramp": "viridis",
+      "catColors": {
+        "recording": "#e8590c",
+        "hum": "#1c7ed6"
+      }
+    },
+    "size": {
+      "col": "",
+      "type": "categorical",
+      "minPx": 4,
+      "maxPx": 16,
+      "catSizes": {}
+    },
+    "shape": {
+      "col": "kind",
+      "catShapes": {
+        "recording": "square",
+        "hum": "circle"
+      }
+    }
+  },
+  "filters": {
+    "kind": {
+      "recording": true
+    }
+  },
+  "speakerFilter": {
+    "multiOnly": false,
+    "selected": []
+  },
+  "display": {
+    "baseSize": "16",
+    "opacity": "1",
+    "stroke": true,
+    "zoomScale": false,
+    "ring": false,
+    "grat": false,
+    "jitter": false,
+    "drag": false,
+    "addPoint": false,
+    "mapLegend": false
+  },
+  "roleOverrides": {},
+  "columnVisibility": {
+    "ID": true,
+    "kind": true,
+    "x": true,
+    "y": true,
+    "desc::speaker": true,
+    "desc::sentence": true,
+    "desc::correct_picture": true,
+    "med::audio": true,
+    "lock::locked": true
+  },
+  "columnRecordOrder": [
+    "ID",
+    "kind",
+    "x",
+    "y",
+    "desc::speaker",
+    "desc::sentence",
+    "desc::correct_picture",
+    "med::audio",
+    "lock::locked"
+  ],
+  "activeBasemapId": null,
+  "labels": {
+    "title": "MOCK · Old-school pictures",
+    "xAxis": "",
+    "yAxis": "",
+    "mode": "attached"
+  },
+  "instructions": "Click an orange square to hear a recording. Drag each square onto the picture it belongs to. Press Finish when you are done."
+}
