@@ -1,5 +1,8 @@
 # plew-map test data
 
+> **Kept for reference only.** This document describes the full Maplew editor (sidebar, Demo buttons, calibration steps). In this repository the tool is a participant page without those controls; see `README-plew-map.md`. Due to be removed (`REVIEW-FINDINGS.md`, R3).
+
+
 Four files for exercising the full upload → calibrate → encode flow by hand. Both CSVs are byte-compatible with the built-in demo buttons, so you can cross-check your manual setup against the one-click result.
 
 ## Files

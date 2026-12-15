@@ -166,10 +166,13 @@ if (fs.existsSync(path.join(ROOT, 'how-it-works.html'))){
   check('how-it-works-names-exist', [...new Set(probs)], 'function names in the internals map exist');
 }
 
-// 11. Examples: every content page points at a manifest that exists, lists files that exist, and a setup that parses.
+// 11. Examples and the start page's dataset: every content page points at a manifest that exists, lists files
+//     that exist, and a setup that parses. content/_index.md (the participant start page) must name one.
 { const probs = []; const dir = path.join(ROOT, 'content', 'examples'); let n = 0;
-  fs.readdirSync(dir).filter(f=>f !== '_index.md').forEach(f=>{
-    const t = fs.readFileSync(path.join(dir, f), 'utf8'); n++;
+  const pagesToCheck = fs.readdirSync(dir).filter(f=>f !== '_index.md').map(f=>[f, path.join(dir, f)]);
+  pagesToCheck.push(['content/_index.md', path.join(ROOT, 'content', '_index.md')]);
+  pagesToCheck.forEach(([f, file])=>{
+    const t = fs.readFileSync(file, 'utf8'); n++;
     const man = (t.match(/manifest\s*=\s*"([^"]+)"/) || [])[1], setup = (t.match(/setup\s*=\s*"([^"]+)"/) || [])[1];
     if (!man) return probs.push(`${f}: no manifest in front matter`);
     const mp = path.join(ROOT, 'static', man);
@@ -181,7 +184,7 @@ if (fs.existsSync(path.join(ROOT, 'how-it-works.html'))){
       if (!fs.existsSync(sp)) probs.push(`${f}: setup ${setup} does not exist`);
       else try { const s = JSON.parse(fs.readFileSync(sp, 'utf8')); if (Array.isArray(s.files)) probs.push(`${f}: setup ${setup} looks like a manifest`); } catch (e) { probs.push(`${f}: ${setup} is not valid JSON`); } }
   });
-  check('examples-consistent', probs, `${n} example pages, manifests and setups in place`); }
+  check('examples-consistent', probs, `${n - 1} example pages and the start page: manifests and setups in place`); }
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);

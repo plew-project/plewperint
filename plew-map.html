@@ -233,6 +233,23 @@ input[type=checkbox], input[type=radio] { accent-color:#4ecdc4; }
 .pt-shape:hover { opacity:1 !important; }
 .pt-shape.draggable { cursor:grab; }
 .pt-shape.dragging { cursor:grabbing; opacity:1 !important; }
+/* Participant page: the sidebar and the editor-only controls stay in the page (code reads them) but are never shown. */
+.sidebar, .sidebar-toggle, .stage-size-row, .map-legend-foot, .map-header h2, .map-header .meta { display:none !important; }
+.plot-title:empty::before, .plot-xlabel:empty::before, .plot-ylabel:empty::before, .plot-label-attached:empty::before { content:none; }
+.plot-label-attached:empty { display:none; }
+.pt-shape.locked { cursor:pointer; }
+.pt-shape.playing { stroke:#ffd166 !important; stroke-width:3px; stroke-opacity:1; vector-effect:non-scaling-stroke; }
+.pt-lock { pointer-events:none; }
+.instruction-line { font-size:0.95rem; color:#cfd6dd; max-width:900px; line-height:1.4; }
+.map-header { align-items:center; justify-content:space-between; flex-wrap:nowrap; }
+.participant-bar { display:flex; gap:6px; flex-shrink:0; }
+.participant-bar .btn { width:auto; padding:7px 14px; font-size:0.85rem; }
+.item-note { position:absolute; z-index:6; pointer-events:none; background:#1a1f26; color:#ffd166; border:1px solid #ffd166; border-radius:6px; padding:3px 8px; font-size:0.78rem; white-space:nowrap; }
+#finishOverlay .modal { max-width:440px; }
+#finishOverlay .btn-row { display:flex; flex-direction:column; gap:8px; }
+#finishOverlay .hint { font-size:0.85rem; }
+#finishOverlay label { display:block; font-size:0.8rem; color:#b8c2cc; margin:14px 0 4px; }
+#finishOverlay .btn { font-size:0.85rem; padding:9px 12px; }
 .map-stage.point-dragging { cursor:grabbing; }
 .map-stage.point-dragging .pt-shape:not(.dragging) { opacity:0.45; }
 .map-stage.adding { cursor:crosshair; }
@@ -562,23 +579,27 @@ input[type=checkbox], input[type=radio] { accent-color:#4ecdc4; }
     <div class="map-header" id="mapHeader" style="display:none;">
       <h2 id="mapTitle">plew-map</h2>
       <span class="meta" id="mapMeta"></span>
+      <p class="instruction-line" id="instructionLine"></p>
+      <div class="participant-bar" id="participantBar">
+        <button type="button" class="btn" id="participantUndoBtn" onclick="undo()" title="Undo the last move (Ctrl+Z)" disabled>Undo</button>
+        <button type="button" class="btn primary" id="finishBtn" onclick="openFinishPanel()">Finish</button>
+      </div>
     </div>
     <div class="empty-state" id="emptyState">
       <div class="big">🗺️</div>
-      Upload a CSV and a background image to begin —<br>
-      or press a <b style="color:#4ecdc4;">Demo</b> button in the sidebar to see plew-map reproduce an atlas-style language map and a TOEIC fluency scatter.
+      <span id="emptyStateText">No dataset loaded. Open this page through its web link: a page opened straight from your computer cannot load its dataset.</span>
     </div>
     <div class="plot-frame" id="plotFrame">
-      <div class="plot-title" id="plotTitleFixed" contenteditable="true" data-placeholder="Click to add a title" data-label-key="title" onblur="commitLabelEdit(this)" onkeydown="labelKeydown(event,this)" onpaste="handleLabelPaste(event)"></div>
+      <div class="plot-title" id="plotTitleFixed" contenteditable="false" data-placeholder="Click to add a title" data-label-key="title" onblur="commitLabelEdit(this)" onkeydown="labelKeydown(event,this)" onpaste="handleLabelPaste(event)"></div>
       <div class="plot-body">
-        <div class="plot-ylabel" id="plotYLabelFixed" contenteditable="true" data-placeholder="Y-axis label" data-label-key="yAxis" onblur="commitLabelEdit(this)" onkeydown="labelKeydown(event,this)" onpaste="handleLabelPaste(event)"></div>
+        <div class="plot-ylabel" id="plotYLabelFixed" contenteditable="false" data-placeholder="Y-axis label" data-label-key="yAxis" onblur="commitLabelEdit(this)" onkeydown="labelKeydown(event,this)" onpaste="handleLabelPaste(event)"></div>
         <div class="map-stage" id="mapStage" style="display:none;">
           <div class="map-zoom-wrap" id="mapZoomWrap">
             <img id="bgImage" alt="background">
             <svg class="overlay" id="overlay" xmlns="http://www.w3.org/2000/svg"></svg>
-            <div class="plot-label-attached plot-title-attached" id="plotTitleAttached" contenteditable="true" data-placeholder="Click to add a title" data-label-key="title" onblur="commitLabelEdit(this)" onkeydown="labelKeydown(event,this)" onpaste="handleLabelPaste(event)"></div>
-            <div class="plot-label-attached plot-xlabel-attached" id="plotXLabelAttached" contenteditable="true" data-placeholder="X-axis label" data-label-key="xAxis" onblur="commitLabelEdit(this)" onkeydown="labelKeydown(event,this)" onpaste="handleLabelPaste(event)"></div>
-            <div class="plot-label-attached plot-ylabel-attached" id="plotYLabelAttached" contenteditable="true" data-placeholder="Y-axis label" data-label-key="yAxis" onblur="commitLabelEdit(this)" onkeydown="labelKeydown(event,this)" onpaste="handleLabelPaste(event)"></div>
+            <div class="plot-label-attached plot-title-attached" id="plotTitleAttached" contenteditable="false" data-placeholder="Click to add a title" data-label-key="title" onblur="commitLabelEdit(this)" onkeydown="labelKeydown(event,this)" onpaste="handleLabelPaste(event)"></div>
+            <div class="plot-label-attached plot-xlabel-attached" id="plotXLabelAttached" contenteditable="false" data-placeholder="X-axis label" data-label-key="xAxis" onblur="commitLabelEdit(this)" onkeydown="labelKeydown(event,this)" onpaste="handleLabelPaste(event)"></div>
+            <div class="plot-label-attached plot-ylabel-attached" id="plotYLabelAttached" contenteditable="false" data-placeholder="Y-axis label" data-label-key="yAxis" onblur="commitLabelEdit(this)" onkeydown="labelKeydown(event,this)" onpaste="handleLabelPaste(event)"></div>
           </div>
           <div class="map-zoom-bar" id="mapZoomBar">
             <span class="map-zoom-grip" id="mapZoomGrip" title="Drag to move · double-click to reset position">⋮⋮</span>
@@ -614,7 +635,7 @@ input[type=checkbox], input[type=radio] { accent-color:#4ecdc4; }
           </div>
         </div>
       </div>
-      <div class="plot-xlabel" id="plotXLabelFixed" contenteditable="true" data-placeholder="Click to add an X-axis label" data-label-key="xAxis" onblur="commitLabelEdit(this)" onkeydown="labelKeydown(event,this)" onpaste="handleLabelPaste(event)"></div>
+      <div class="plot-xlabel" id="plotXLabelFixed" contenteditable="false" data-placeholder="Click to add an X-axis label" data-label-key="xAxis" onblur="commitLabelEdit(this)" onkeydown="labelKeydown(event,this)" onpaste="handleLabelPaste(event)"></div>
     </div>
   </div>
 </div>
@@ -639,6 +660,25 @@ input[type=checkbox], input[type=radio] { accent-color:#4ecdc4; }
       <button type="button" class="btn" onclick="clearCompareSlots()">Clear all</button>
     </div>
     <div id="modalBody"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="finishOverlay" onclick="closeFinishPanel(event)">
+  <div class="modal" role="dialog" aria-labelledby="finishTitle" onclick="event.stopPropagation()">
+    <div class="modal-head">
+      <h3 id="finishTitle">Finish</h3>
+      <div class="modal-head-actions"><button class="modal-close" onclick="closeFinishPanel()">×</button></div>
+    </div>
+    <p class="hint">Download both files and send them to the researcher. You can close this window and keep working; download again when you are done.</p>
+    <div class="field">
+      <label for="participantCode">Your participant code</label>
+      <input type="text" id="participantCode" autocomplete="off" placeholder="for example P07" oninput="onParticipantCodeInput()">
+    </div>
+    <div class="btn-row">
+      <button type="button" class="btn primary" onclick="downloadResultsCSV()">Download results (CSV)</button>
+      <button type="button" class="btn primary" onclick="downloadSessionLog()">Download log</button>
+    </div>
+    <div class="status" id="finishStatus"></div>
   </div>
 </div>
 
@@ -682,7 +722,7 @@ function shapePathD(shape, x, y, r){
   if (shape==='cross') return crossPath(x, y, r);
   return `M ${x} ${y-r*1.25} L ${x+r*1.15} ${y+r*0.85} L ${x-r*1.15} ${y+r*0.85} Z`;
 }
-const COLUMN_PREFIXES = { 'loc::':'loc', 'dim::':'dim', 'med::':'med', 'desc::':'desc', 'res::':'res' };
+const COLUMN_PREFIXES = { 'loc::':'loc', 'dim::':'dim', 'med::':'med', 'desc::':'desc', 'res::':'res', 'lock::':'lock', 'LOCK::':'lock' };
 const RESERVED_COLUMNS = ['description','title','name'];
 const DESC_LIKE = ['gloss','glossing','transcription','transcript','translation','meaning','orthography','description','text','sentence','note','notes'];
 const MEDIA_URL_PATTERNS = [
@@ -690,6 +730,11 @@ const MEDIA_URL_PATTERNS = [
   /^(url|file|src|path|link|href)[-_]?(audio|image|img|photo|picture|video|media|thumbnail|thumb)$/i
 ];
 const MEDIA_TYPE_HINTS = { audio:'audio',sound:'audio',track:'audio', image:'image',img:'image',photo:'image',picture:'image',thumbnail:'image',thumb:'image',poster:'image', video:'video',clip:'video', media:'auto' };
+// Participant page
+const DEFAULT_INSTRUCTIONS = "Click an item to hear it. Drag items to where you think they belong. Press Finish when you're done.";
+const LOCK_TRUE = /^(true|yes|1|x)$/i;          // lock:: cell values that mean "locked"
+const ITEM_NOTE_MS = 2000;                       // how long "No sound" stays beside an item
+const SESSION_KEY_PREFIX = 'maplew-session:';    // sessionStorage key, followed by the dataset's file name
 const VIRIDIS = ['#440154','#46327e','#365c8d','#277f8e','#1fa187','#4ac16d','#a0da39','#fde725'];
 const RAMPS = { viridis:VIRIDIS, blueorange:['#4d96ff','#e8e8e8','#e67e22'], greens:['#e7f7d8','#8fd14f','#2e6b30'] };
 
@@ -721,7 +766,7 @@ const S = {
   legendSnapOptsOpen:false,
   snapLegendLayout:'side',
   snapLegendTheme:'dark',
-  _legendInteractiveHtml:'',
+  _legendHtml:'',
   editingRow:null, editingIsNew:false,
   originalData:[],
   undoStack:[], redoStack:[],
@@ -731,7 +776,10 @@ const S = {
   roleOverrides:{},
   columnVisibility:{},
   columnRecordOrder:[],
-  labels:{ title:'', xAxis:'', yAxis:'', mode:'attached' }
+  labels:{ title:'', xAxis:'', yAxis:'', mode:'attached' },
+  instructions:'',                        // participant instruction line; '' means DEFAULT_INSTRUCTIONS
+  playingIndex:null,                      // _index of the row whose sound is playing
+  session:{ started:null, participant:'', events:[], lastChange:null, downloads:{} }   // participant log; see PARTICIPANT SESSION
 };
 const MAX_UNDO = 40;
 const ZOOM_MIN = 0.2, ZOOM_MAX = 12;
@@ -1177,6 +1225,7 @@ function undo(){
   S.redoStack.push(action);
   updateUndoUI();
   renderAll();
+  logSession('undo', action.changes ? rowByIndex(action.changes[0].rowIndex) : null, { label:action.label||action.type });
   setStatus('exportStatus','ok','Undid: '+escHtml(action.label||action.type));
 }
 function redo(){
@@ -1194,9 +1243,12 @@ function redo(){
   S.undoStack.push(action);
   updateUndoUI();
   renderAll();
+  logSession('redo', action.changes ? rowByIndex(action.changes[0].rowIndex) : null, { label:action.label||action.type });
   setStatus('exportStatus','ok','Redid: '+escHtml(action.label||action.type));
 }
 function updateUndoUI(){
+  const participantUndo = document.getElementById('participantUndoBtn');
+  if (participantUndo) participantUndo.disabled = !S.undoStack.length;
   const undoBtn = document.getElementById('undoBtn');
   const redoBtn = document.getElementById('redoBtn');
   if (!undoBtn) return;
@@ -1235,7 +1287,7 @@ function downloadChangeLog(){
 function renderColumnRoles(){
   const ul = document.getElementById('columnRoleList');
   if (!ul) return;
-  const roles = ['auto','loc','dim','desc','med','res'];
+  const roles = ['auto','loc','dim','desc','med','res','lock'];
   ul.innerHTML = S.headers.map(h=>{
     const cur = S.roleOverrides[h] || S.cols[h]?.role || 'auto';
     const vis = S.columnVisibility[h] !== false;
@@ -1274,29 +1326,7 @@ function onPointClick(e, row){
   if (mapDidPan){ mapDidPan = false; return; }
   if (S.calib.placing>=0 || dragState) return;
   hideTooltip();
-  if (e.metaKey || e.ctrlKey){
-    toggleMarked(row._index);
-    renderAll();
-    return;
-  }
-  if (e.shiftKey){
-    openRecordEditor(row);
-    return;
-  }
-  if (e.altKey){
-    S.compare.b = row._index;
-    if (S.compare.a==null) S.compare.a = row._index;
-    renderCompareModal();
-    renderAll();
-    return;
-  }
-  S.compare.a = row._index;
-  openModal(row);
-  renderAll();
-}
-function toggleMarked(idx){
-  if (S.marked.has(idx)) S.marked.delete(idx);
-  else S.marked.add(idx);
+  playRowAudio(row);
 }
 function getCompareSlotLabel(idx){
   if (idx==null) return '—';
@@ -1406,7 +1436,8 @@ function buildVisualizationConfig(){
     columnVisibility: S.columnVisibility,
     columnRecordOrder: S.columnRecordOrder,
     activeBasemapId: S.activeBasemapId,
-    labels: JSON.parse(JSON.stringify(S.labels))
+    labels: JSON.parse(JSON.stringify(S.labels)),
+    instructions: S.instructions
   };
 }
 function downloadVisualizationConfig(){
@@ -1458,6 +1489,7 @@ function applyVisualizationConfig(cfg){
     S.speakerFilter.selected = new Set(cfg.speakerFilter.selected||[]);
   }
   applyDisplaySnapshot(cfg.display);
+  if (typeof cfg.instructions === 'string') S.instructions = cfg.instructions;
   if (cfg.labels){
     S.labels.title = cfg.labels.title || '';
     S.labels.xAxis = cfg.labels.xAxis || '';
@@ -1628,10 +1660,8 @@ document.getElementById('mediaFolderInput').addEventListener('change', e=>{
   }
 });
 document.getElementById('vizConfigInput').addEventListener('change', importVisualizationConfigFromFile);
-['dragover','drop'].forEach(ev=>document.querySelector('.main-area').addEventListener(ev, e=>{
-  e.preventDefault();
-  if (ev==='drop' && e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
-}));
+// Participant page: a file dropped on the page is ignored (and does not replace the page).
+['dragover','drop'].forEach(ev=>document.querySelector('.main-area').addEventListener(ev, e=>e.preventDefault()));
 document.getElementById('bgInput').addEventListener('change', e=>{
   if (e.target.files[0]) setBackgroundFromFile(e.target.files[0]);
   e.target.value='';
@@ -2538,6 +2568,8 @@ function ingestCSV(text, filename){
   S.headers = headers; S.data = realData;
   S.originalData = realData.map(r=>({...r}));
   S.undoStack = []; S.redoStack = []; S.changeLog = [];
+  stopRowAudio();
+  S.session = { started:new Date().toISOString(), participant:'', events:[], lastChange:null, downloads:{} };
   S.compare = { a:null, b:null };
   S.marked = new Set();
   S.roleOverrides = {};
@@ -2765,20 +2797,6 @@ document.getElementById('overlay').addEventListener('click', e=>{
     applyCalibration();
     return;
   }
-  if (addModeOn() && S.calib.valid && S.locX && S.locY && !dragState){
-    if (e.target.closest('.pt-shape')) return;
-    const pix = clientToPixel(e.clientX, e.clientY);
-    if (!pix) return;
-    const data = pixelToData(pix[0], pix[1]);
-    if (!data) return;
-    const row = createBlankRow(data[0], data[1]);
-    S.data.push(row);
-    reindexData();
-    classifyColumns();
-    renderAll();
-    openRecordEditor(row, { isNew:true });
-    setStatus('exportStatus','ok','New point added — fill in the form and press Save.');
-  }
 });
 
 // ============================================================
@@ -2788,7 +2806,7 @@ function encCandidates(){
   return S.headers.filter(h=>{
     const c = S.cols[h];
     if (h===S.locX || h===S.locY) return false;
-    if (['loc','med','desc','res'].includes(c.role)) return false;
+    if (['loc','med','desc','res','lock'].includes(c.role)) return false;
     if (c.role==='auto'){
       const dn = displayName(h).toLowerCase();
       if (RESERVED_COLUMNS.some(rc=>dn.includes(rc))) return false;
@@ -3232,8 +3250,6 @@ function clientToPixel(clientX, clientY){
     (clientY - rect.top) / rect.height * S.imgH
   ];
 }
-function dragModeOn(){ return !!document.getElementById('dragChk')?.checked; }
-function addModeOn(){ return !!document.getElementById('addChk')?.checked; }
 let dragState = null;
 function reindexData(){ S.data.forEach((r,i)=>{ r._index = i; }); }
 function titleColumn(){
@@ -3242,15 +3258,6 @@ function titleColumn(){
     if (dn==='name' || dn==='title') return h;
   }
   return S.headers.find(h=>h!==S.locX && h!==S.locY) || S.headers[0] || null;
-}
-function createBlankRow(x, y){
-  const row = { _index: S.data.length };
-  S.headers.forEach(h=>{ row[h] = ''; });
-  row[S.locX] = String(x);
-  row[S.locY] = String(y);
-  const n = titleColumn();
-  if (n) row[n] = `Point ${S.data.length + 1}`;
-  return row;
 }
 function isLongTextColumn(h){
   const c = S.cols[h];
@@ -3261,7 +3268,7 @@ function isLongTextColumn(h){
 function excludeFromEditor(h){
   if (h===S.locX || h===S.locY) return false;
   const c = S.cols[h];
-  if (c && (c.role==='res' || c.role==='med')) return true;
+  if (c && (c.role==='res' || c.role==='med' || c.role==='lock')) return true;
   if (c && c.role==='auto' && isMediaName(h)) return true;
   return false;
 }
@@ -3307,7 +3314,7 @@ function fieldListId(h){
   return 'catlist-' + h.replace(/[^a-zA-Z0-9]+/g, '-');
 }
 function startPointDrag(e, row, el, shape, r, ringEl){
-  if (S.calib.placing >= 0 || !S.calib.valid || !dragModeOn()) return;
+  if (S.calib.placing >= 0 || !S.calib.valid || rowLocked(row)) return;
   e.preventDefault();
   e.stopPropagation();
   hideTooltip();
@@ -3347,6 +3354,7 @@ function startPointDrag(e, row, el, shape, r, ringEl){
         ]
       });
       logChange('Move '+modalTitle(row));
+      logSession('move', row, { from:{ x:beforeX, y:beforeY }, to:{ x:row[S.locX], y:row[S.locY] } });
       renderAll();
       setStatus('exportStatus','ok','Position updated — use <b>Save to CSV</b> to keep changes.');
     } else {
@@ -3438,6 +3446,7 @@ function renderAll(){
   }
   document.getElementById('mapStage').style.display = S.imageSet?'inline-block':'none';
   document.getElementById('mapHeader').style.display = S.imageSet?'flex':'none';
+  document.getElementById('instructionLine').textContent = S.instructions || DEFAULT_INSTRUCTIONS;
   renderLabels();
   document.getElementById('mapTitle').textContent = S.activeBasemapId
     ? ((S.datasetName||'plew-map') + ' · ' + (S.basemaps.find(b=>b.id===S.activeBasemapId)?.name || ''))
@@ -3515,7 +3524,10 @@ function renderAll(){
     if (row._index===S.compare.a) el.classList.add('compare-a');
     if (S.compare.b!=null && row._index===S.compare.b) el.classList.add('compare-b');
     if (S.marked.has(row._index)) el.classList.add('marked');
-    if (dragModeOn()) el.classList.add('draggable');
+    const locked = rowLocked(row);
+    el.classList.add(locked ? 'locked' : 'draggable');
+    if (row._index===S.playingIndex) el.classList.add('playing');
+    el.dataset.row = row._index;
     el.addEventListener('mouseenter', e=>{ if (!dragState) showTooltip(e,row); });
     el.addEventListener('mousemove', moveTooltip);
     el.addEventListener('mouseleave', hideTooltip);
@@ -3532,10 +3544,11 @@ function renderAll(){
       svg.appendChild(ring);
     }
     svg.appendChild(el);
-    if (dragModeOn()){
-      el.addEventListener('mousedown', e=>startPointDrag(e, row, el, shapeFor(row), r, ring));
-    } else {
+    if (locked){
+      svg.appendChild(lockGlyph(px, py, r, scale));
       el.addEventListener('click', e=>onPointClick(e, row));
+    } else {
+      el.addEventListener('mousedown', e=>startPointDrag(e, row, el, shapeFor(row), r, ring));
     }
     plotted++;
   });
@@ -3566,9 +3579,6 @@ function onDisplayChange(){
   document.getElementById('opacityVal').textContent = document.getElementById('opacity').value;
   document.getElementById('ringHint').style.display = document.getElementById('ringChk').checked ? '' : 'none';
   document.getElementById('gratHint').style.display = document.getElementById('gratChk').checked ? '' : 'none';
-  if (!document.getElementById('dragChk').checked) document.getElementById('dragStatus').className = 'status';
-  const stage = document.getElementById('mapStage');
-  stage.classList.toggle('adding', addModeOn());
   renderAll();
 }
 function stackKey(row){
@@ -3675,7 +3685,7 @@ window.addEventListener('resize', ()=>{
   renderAll();
 });
 window.addEventListener('beforeunload', e=>{
-  if (!S.data.length) return;
+  if (!sessionNeedsDownload()) return;
   e.preventDefault();
   e.returnValue = '';
 });
@@ -3769,7 +3779,8 @@ function renderMapLegendContent(){
       || '<div class="hint">No encodings yet.</div>';
   } else {
     applyMapLegendPreviewChrome(panel, mapBody, snap.layout, snap.theme, snap.customBg);
-    mapBody.innerHTML = S._legendInteractiveHtml || '<div class="hint">Choose columns above to build the legend.</div>';
+    // Participant page: the on-map legend is for reading only (no filter clicks, no colour pickers).
+    mapBody.innerHTML = S._legendHtml || '<div class="hint">No legend.</div>';
   }
 }
 function wrapLegendSection(titleHtml, bodyHtml, layout){
@@ -3854,8 +3865,9 @@ function buildLegendHtml(options = {}){
   return html;
 }
 function renderLegend(){
-  const html = buildLegendHtml({ interactive:true, layout:'stack', theme:'dark' });
-  S._legendInteractiveHtml = html;
+  // Participant page: one read-only legend, built once per redraw, used on the map (and in the hidden sidebar).
+  const html = buildLegendHtml({ interactive:false, layout:'stack', theme:'dark' });
+  S._legendHtml = html;
   document.getElementById('legendBody').innerHTML = html || '<div class="hint">Choose columns above to build the legend.</div>';
   renderMapLegendContent();
   const panel = document.getElementById('mapLegendPanel');
@@ -3879,14 +3891,14 @@ function shapeGlyph(sh, theme){
 // ============================================================
 function excludeFromTooltip(h){
   const c = S.cols[h];
-  if (['med','desc','res','loc'].includes(c.role)) return true;
+  if (['med','desc','res','loc','lock'].includes(c.role)) return true;
   if (c.role==='auto' && isMediaName(h)) return true;
   if (h===S.locX || h===S.locY) return true;
   return false;
 }
 function excludeFromModal(h){
   const c = S.cols[h];
-  if (['med','res'].includes(c.role)) return true;
+  if (['med','res','lock'].includes(c.role)) return true;
   if (c.role==='auto' && isMediaName(h)) return true;
   return false;
 }
@@ -4135,9 +4147,8 @@ function closeModal(e){
 }
 document.addEventListener('keydown', e=>{
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
-  if (e.key==='Escape') closeModal();
+  if (e.key==='Escape'){ closeModal(); closeFinishPanel(); }
   if (typing) return;
-  if (e.key==='b' || e.key==='B') toggleSidebar();
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key==='z'){ e.preventDefault(); undo(); }
   if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key==='z' || e.key==='Z')){ e.preventDefault(); redo(); }
 });
@@ -4338,6 +4349,188 @@ function setStatus(id, cls, msg){
 }
 
 // ============================================================
+// PARTICIPANT SESSION — click to play, locked items, the log, Finish
+// ============================================================
+// One shared player: a click on an item plays its sound; a click on the playing item stops it.
+const itemPlayer = new Audio();
+itemPlayer.preload = 'none';
+itemPlayer.addEventListener('ended', ()=>stopRowAudio());
+itemPlayer.addEventListener('error', ()=>{
+  if (S.playingIndex == null) return;
+  const row = rowByIndex(S.playingIndex);
+  stopRowAudio();
+  if (row){ showItemNote(row, 'Sound could not be played'); logSession('play-error', row); }
+});
+function lockColumn(){
+  return S.headers.find(h=>S.cols[h]?.role==='lock') || null;
+}
+function rowLocked(row){
+  const h = lockColumn();
+  return !!h && LOCK_TRUE.test(String(row[h] ?? '').trim());
+}
+// A small padlock at the top right of a locked item. Not clickable: clicks go to the item.
+function lockGlyph(px, py, r, scale){
+  const s = Math.max(11 * scale, r * 1.1);
+  const bx = px + r * 0.35, by = py - r * 0.35 - s * 0.7;
+  const g = document.createElementNS(SVGNS, 'g');
+  g.setAttribute('class', 'pt-lock');
+  const shackle = document.createElementNS(SVGNS, 'path');
+  shackle.setAttribute('d', `M${bx + s*0.22},${by} V${by - s*0.15} A${s*0.28},${s*0.28} 0 0 1 ${bx + s*0.78},${by - s*0.15} V${by}`);
+  shackle.setAttribute('fill', 'none');
+  shackle.setAttribute('stroke', '#1a1f26');
+  shackle.setAttribute('stroke-width', s * 0.16);
+  const body = document.createElementNS(SVGNS, 'rect');
+  body.setAttribute('x', bx); body.setAttribute('y', by);
+  body.setAttribute('width', s); body.setAttribute('height', s * 0.7);
+  body.setAttribute('rx', s * 0.12);
+  body.setAttribute('fill', '#ffd166');
+  body.setAttribute('stroke', '#1a1f26');
+  body.setAttribute('stroke-width', s * 0.08);
+  g.appendChild(shackle); g.appendChild(body);
+  return g;
+}
+function rowAudioUrl(row){
+  const m = getRowMedia(row).find(x=>x.type==='audio');
+  return m ? m.url : null;
+}
+function playRowAudio(row){
+  if (S.playingIndex === row._index){ stopRowAudio(); return; }
+  stopRowAudio();
+  const url = rowAudioUrl(row);
+  if (!url){ showItemNote(row, 'No sound'); logSession('no-sound', row); return; }
+  const idx = row._index;
+  S.playingIndex = idx;
+  markPlaying();
+  logSession('play', row);
+  itemPlayer.src = url;
+  const p = itemPlayer.play();
+  if (p && p.catch) p.catch(err=>{
+    if (err && err.name === 'AbortError') return;      // another item was clicked while this one loaded
+    if (S.playingIndex !== idx) return;                 // already handled by the error listener
+    stopRowAudio();
+    showItemNote(row, 'Sound could not be played');
+    logSession('play-error', row, { error:err ? err.name : null });
+  });
+}
+function stopRowAudio(){
+  if (S.playingIndex == null) return;
+  itemPlayer.pause();
+  S.playingIndex = null;
+  markPlaying();
+}
+// Moves the "playing" ring without a full redraw, so a sound ending mid-drag does not disturb the drag.
+function markPlaying(){
+  document.querySelectorAll('#overlay .pt-shape.playing').forEach(el=>el.classList.remove('playing'));
+  if (S.playingIndex == null) return;
+  const el = document.querySelector(`#overlay .pt-shape[data-row="${S.playingIndex}"]`);
+  if (el) el.classList.add('playing');
+}
+function showItemNote(row, text){
+  const stage = document.getElementById('mapStage');
+  const el = document.querySelector(`#overlay .pt-shape[data-row="${row._index}"]`);
+  if (!stage || !el) return;
+  stage.querySelectorAll('.item-note').forEach(n=>n.remove());
+  const sr = stage.getBoundingClientRect(), pr = el.getBoundingClientRect();
+  const note = document.createElement('div');
+  note.className = 'item-note';
+  note.textContent = text;
+  note.style.top = Math.max(0, pr.top - sr.top + pr.height / 2 - 11) + 'px';
+  note.style.left = (pr.right - sr.left + 6) + 'px';
+  stage.appendChild(note);
+  if (pr.right - sr.left + 6 + note.offsetWidth > stage.clientWidth)       // no room on the right: put it on the left
+    note.style.left = Math.max(0, pr.left - sr.left - 6 - note.offsetWidth) + 'px';
+  setTimeout(()=>note.remove(), ITEM_NOTE_MS);
+}
+// The log: one entry per play, move, undo, redo and download. Kept in this browser tab (sessionStorage),
+// so a reload keeps the participant's work; closing the tab ends the session.
+function logSession(type, row, extra){
+  const ev = { time:new Date().toISOString(), type };
+  if (row){ ev.row = row._index + 1; ev.item = modalTitle(row); }
+  Object.assign(ev, extra);
+  S.session.events.push(ev);
+  if (type === 'move' || type === 'undo' || type === 'redo') S.session.lastChange = ev.time;
+  saveSession();
+}
+function sessionKey(){
+  return SESSION_KEY_PREFIX + (S.datasetName || 'dataset');
+}
+function saveSession(){
+  if (!S.data.length) return;
+  const moved = [];
+  S.data.forEach((r, i)=>{
+    const o = S.originalData[i];
+    if (o && (o[S.locX] !== r[S.locX] || o[S.locY] !== r[S.locY])) moved.push([i, r[S.locX], r[S.locY]]);
+  });
+  try {
+    sessionStorage.setItem(sessionKey(), JSON.stringify({ rows:S.data.length, locX:S.locX, locY:S.locY, moved, session:S.session }));
+  } catch(e){ /* storage full or blocked: the session still works, it just will not survive a reload */ }
+}
+// Runs once the dataset and its setup are in place. Only restores a save made for the same table and axes.
+function restoreSession(){
+  let saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem(sessionKey()) || 'null'); } catch(e){ saved = null; }
+  if (!saved || saved.rows !== S.data.length || saved.locX !== S.locX || saved.locY !== S.locY) return false;
+  saved.moved.forEach(([i, x, y])=>{
+    const r = S.data[i];
+    if (r){ r[S.locX] = x; r[S.locY] = y; }
+  });
+  if (saved.session) S.session = saved.session;
+  document.getElementById('participantCode').value = S.session.participant || '';
+  classifyColumns();
+  renderAll();
+  logSession('reload');
+  return true;
+}
+function sessionNeedsDownload(){
+  const s = S.session, d = s.downloads || {};
+  return !!s.lastChange && !(d.results >= s.lastChange && d.log >= s.lastChange);
+}
+function openFinishPanel(){
+  document.getElementById('finishOverlay').classList.add('active');
+  document.getElementById('participantCode').focus();
+}
+function closeFinishPanel(e){
+  if (e && e.target !== e.currentTarget) return;
+  document.getElementById('finishOverlay').classList.remove('active');
+}
+function onParticipantCodeInput(){
+  S.session.participant = document.getElementById('participantCode').value.trim();
+  saveSession();
+}
+function participantFileBase(){
+  const code = (S.session.participant || '').replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 40);
+  return (code ? code + '-' : '') + exportBaseName();
+}
+function downloadResultsCSV(){
+  if (!S.data.length) return;
+  logSession('download', null, { file:'results' });
+  S.session.downloads.results = new Date().toISOString();
+  saveSession();
+  triggerDownload('data:text/csv;charset=utf-8,' + encodeURIComponent(generateCSV()), participantFileBase() + '-results.csv');
+  setStatus('finishStatus', 'ok', 'Results downloaded.' + (sessionNeedsDownload() ? ' Now download the log as well.' : ''));
+}
+function buildSessionLog(){
+  return {
+    version: 1,
+    dataset: S.datasetName,
+    participant: S.session.participant || null,
+    started: S.session.started,
+    exported: new Date().toISOString(),
+    locX: S.locX, locY: S.locY,
+    events: S.session.events
+  };
+}
+function downloadSessionLog(){
+  if (!S.data.length) return;
+  logSession('download', null, { file:'log' });
+  S.session.downloads.log = new Date().toISOString();
+  saveSession();
+  triggerDownload('data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(buildSessionLog(), null, 2)),
+                  participantFileBase() + '-log.json');
+  setStatus('finishStatus', 'ok', 'Log downloaded.' + (sessionNeedsDownload() ? ' Now download the results as well.' : ''));
+}
+
+// ============================================================
 // DEMO DATASETS
 // ============================================================
 function loadDemoALI(){
@@ -4498,11 +4691,15 @@ if (window.PLEW_HUGO){
 }
 if (window.PLEW_EXAMPLE){
   showDatasetLoading();
+  document.getElementById('emptyStateText').textContent = 'Loading the dataset…';
   loadRemoteExample(window.PLEW_EXAMPLE).then(()=>{
     if (window.PLEW_SETUP) return loadRemoteSetup(window.PLEW_SETUP);
+  }).then(()=>{
+    restoreSession();
   }).catch(e=>{
     console.error(e);
     setStatus('inputStatus','err','Could not load the example dataset.');
+    document.getElementById('emptyStateText').textContent = 'Could not load the dataset. Reload the page; if that does not help, contact the researcher.';
   }).finally(()=>{
     hideDatasetLoading();
   });

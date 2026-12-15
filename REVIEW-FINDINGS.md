@@ -4,6 +4,8 @@ A read-through of the whole repository (all 4,458 lines of `plew-map.html`, the 
 
 **Status, November 2026:** P1, B1 and B3 are fixed. P2 is partly fixed (files are fetched six at a time; fetching media on demand is still open). Each fix is guarded by checks of the same name in `tools/checks/behaviour.js`.
 
+**December 2026, this repository (plewperint):** the tool became a participant page (pre-loaded dataset, click to play, locked items, no sidebar, Finish downloads). That work added the findings R1–R7 under [Participant page](#participant-page-plewperint), and it changes how some older findings matter: B2 no longer affects participants (the legend is read-only and the filter chips are hidden), and B4 now matters for the study page (see its note).
+
 For a picture of how the pieces fit together, see the [How it works](how-it-works.html) page (also on the site at `/how-it-works/`) or the diagrams in [README.md](README.md#how-it-works).
 
 ## Summary
@@ -24,6 +26,13 @@ For a picture of how the pieces fit together, see the [How it works](how-it-work
 | [P7](#p7-transcript-playback-touches-every-segment-on-every-frame) | Transcript playback re-checks every segment on every animation frame | Speed | 1,268 class toggles per frame on the DoReCo sample | Small |
 | [S1–S8](#streamlining) | Duplicated or dataset-specific code, three calibration carriers, no-op handlers | Streamlining | Harder to maintain and to explain | Varies |
 | [D1–D9](#documentation-mismatches) | Docs that disagree with the code | Docs | Fixed in this PR where the code settles it, listed where it needs your call | Done or flagged |
+| [R1](#r1-no-deploy-workflow) | The GitHub Pages deploy workflow was not in this repository | Setup | Nothing was published | Fixed |
+| [R2](#r2-no-touch-dragging) | Points cannot be dragged on a touch screen | Planned | Tablet and phone participants can listen but not move | Medium |
+| [R3](#r3-copied-examples-still-in-the-repository) | The seven copied example pages and their files are still in the repository | Clean-up | About 150 files, unlinked | Small |
+| [R4](#r4-unreachable-editor-code) | The record window, transcript viewer, sidebar and demos are unreachable but still in `plew-map.html` | Clean-up | A larger file to read and maintain | Large |
+| [R5](#r5-points-under-the-zoom-bar-or-legend-cannot-be-clicked) | Points under the zoom controls or the on-map legend cannot be clicked | Bug | A participant must zoom, pan or move the legend first | Small |
+| [R6](#r6-saved-work-is-matched-by-file-name-and-row-count) | Saved work in a tab is matched to the table by file name and row count only | Note | A changed CSV with the same name and size, in a tab opened before the change, gets the old moves | Small |
+| [R7](#r7-results-are-sent-by-hand) | Results reach the researcher only by the participant sending two files | Planned | Depends on participants; email delivery is planned | Medium |
 
 Suggested order for what remains: B2 (apostrophes), then on-demand media (the rest of P2), then B4 and B5.
 
@@ -192,6 +201,8 @@ The two custom-ramp colour pickers (`rampA`, `rampB`) are not in the export at a
 
 None of the four setup files shipped in `static/examples/` uses a non-default ramp, so no current example is affected.
 
+**Matters more now (plewperint).** The study page applies its setup file automatically. A study setup with a continuous colour column and a non-default ramp would show participants the default (viridis) instead. The test dataset uses categorical colour, so it is not affected.
+
 ### B5. A line break inside a cell corrupts the next save and reload
 
 `parseCSV()` splits the text on newlines before it looks at quotes. `generateCSV()` correctly quotes cells that contain newlines. The record editor uses a `<textarea>` for long-text columns, so pressing Enter in a note, saving to CSV and reloading splits that record in two.
@@ -250,3 +261,43 @@ Left for you to decide, because the right answer is not in the code:
 | D7 | `README.md`, `DATA-SOURCES.md` | Dataset zip links point at `github.com/fsame/plew-map/releases/tag/datasets-1.0`. Left as is, since the files may only exist there. If they have moved, these four links need updating. |
 | D8 | `README-plew-map.md`, `TESTDATA-README.md`, sidebar hints | References to `MERCATOR-PROJECTIONS.md`, a "design doc §4" and `make-basemap.py`. None of the three is in this repository. The user guide now says so next to the first reference; the sidebar hints live in `plew-map.html` and were not touched. |
 | D9 | `CHANGELOG.md` | The top section is still titled "Unreleased — `fs-maplew` branch … not yet committed or merged to `main`", and one line under *Changed* says a plain click opens the editor and Shift+click the viewer, which is the reverse of the current code and user guide. History was left alone apart from one new entry describing this PR. |
+
+## Participant page (plewperint)
+
+Found while turning the tool into a participant page, December 2026. The checks named `PART-*` in `tools/checks/behaviour.js` cover the new behaviour.
+
+### R1. No deploy workflow
+
+`README.md` (as copied from maplew) and `CODE-MAP.md` described `.github/workflows/hugo.yml`, which builds the site with Hugo 0.128.0 and deploys it to GitHub Pages. The file is not in this repository; the copy did not include `.github/`. Until it is added, and Pages is set to "GitHub Actions" in the repository settings, nothing is published. **Fixed, December 2026:** `.github/workflows/hugo.yml` added (Hugo 0.128.0 extended, official Pages actions, runs on push to `main` and by hand). Pages is set to "GitHub Actions".
+
+### R2. No touch dragging
+
+`startPointDrag()` and the map pan in `initMapNavigation` listen for mouse events only. On a touch screen a tap does reach `onPointClick()` (the browser sends a click), so the sound plays (check `PART-touch-tap`), but a drag scrolls the page instead of moving the point.
+
+**Plan.** Move both to Pointer Events (`pointerdown`, `pointermove`, `pointerup`, with `setPointerCapture`), set `touch-action:none` on `#overlay` so the browser does not scroll, and keep the "press without movement is a click" rule with a few pixels of tolerance, since fingers wobble. Consider a larger invisible hit circle around small points. Pinch-to-zoom would be a separate step. **Planned, not built.**
+
+### R3. Copied examples still in the repository
+
+`content/examples/` (seven pages), `static/examples/` (about 150 files, mostly audio), `layouts/examples/list.html`, `layouts/_default/example-map.html` and the `/plew-map/` page (`content/plew-map.md`, `layouts/_default/plew-map.html`) came from maplew. Nothing links to them any more. `TESTDATA-README.md`, `plew-map-integration-guide.md` and `DATA-SOURCES.md` describe the editor or those corpora.
+
+**To delete later**, in one change: the example folders and pages, the two layouts, `/plew-map/`, and the three documents (or move them to maplew). Keep `static/examples/bozen-bolzano/` only if the test dataset should still be regenerable from it. The `SMOKE-example-*` and `LEGMIN-example-*` checks loop over `content/examples/` and will drop away by themselves; `examples-consistent` in `code-health.js` will then check only the start page. **Open.**
+
+### R4. Unreachable editor code
+
+The record window, editor and comparison, the ELAN and TextGrid viewer, the sidebar (column roles, calibration controls, encodings, filters, speaker panel, exports, change log), the demos and the snapshot export are still in `plew-map.html`, hidden or no longer called from the page. The sidebar has to stay in some form, because the redraw reads its inputs (item 14 of "Things that bite" in `CODE-MAP.md`).
+
+**Proposal.** Remove in steps, each with the before/after diff of `behaviour.js`: first the transcript viewer and record window (the largest part; `getRowMedia()` and `resolveMediaUrl()` must stay), then the demos (and their two checks), then replace the hidden sidebar inputs with values read straight from the setup file. Many existing checks drive the sidebar inputs and would need rewriting at that last step. **Open.**
+
+### R5. Points under the zoom bar or legend cannot be clicked
+
+The zoom controls sit over the top-right corner of the map and the on-map legend over the bottom-left; both are above the points. With the default 6% padding a point at the edge of the data range can sit under either. The participant has to zoom or pan, minimise the legend, or drag the legend or the zoom bar (both have a ⋮⋮ handle) aside. Found by the first version of `PART-no-sound-note`, whose test point sat under the zoom bar. **Undo** and **Finish** were moved into the header above the map for the same reason.
+
+**Possible fix.** Give the study's setup file enough padding (edge values) that no point sits in those corners, or start the legend minimised (the setup file can say so). **Open.**
+
+### R6. Saved work is matched by file name and row count
+
+`restoreSession()` puts moves back by row position if the save in `sessionStorage` has the same file name, row count and X and Y columns. If the researcher replaced the CSV with a different one of the same name and length while a participant's tab stayed open, a reload in that tab would put the old moves onto the new rows. A new tab is not affected. **Note;** a hash of the original rows in the save would close it.
+
+### R7. Results are sent by hand
+
+The participant downloads the results CSV and the log and sends them. Planned: send both to an email address (or another collection point) from the **Finish** window. That needs a server or a form service, and decisions about consent and storage, so it was left out of this change. `buildSessionLog()` and `generateCSV()` already produce the two payloads. **Planned.**

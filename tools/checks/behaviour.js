@@ -61,6 +61,7 @@ function fixture(url, res){
   if (name === 'nofiles/manifest.json') return send(200, JSON.stringify({ version: 1, locX: 'x' }), 'application/json');
   const base = name.split('/').pop();
   if (base === 'gone.wav') return send(404, 'nope');
+  if (base === 'tone.wav'){ res.writeHead(200, { 'Content-Type':'audio/wav' }); return res.end(TONE_WAV); }   // PART checks: a real, playable sound
   serverLog.inFlight++; serverLog.maxInFlight = Math.max(serverLog.maxInFlight, serverLog.inFlight);
   serverLog.order.push(base);
   setTimeout(()=>{
@@ -69,6 +70,15 @@ function fixture(url, res){
     send(200, Buffer.alloc(64), 'audio/wav');
   }, 120);
 }
+
+// One second of a 8 kHz sine tone, as a valid WAV file.
+const TONE_WAV = (()=>{
+  const sr = 8000, n = sr, b = Buffer.alloc(44 + n * 2);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(6000 * Math.sin(i / 5)), 44 + i * 2);
+  return b;
+})();
 
 const results = [];
 function report(kind, id, observed, expected){
@@ -175,7 +185,7 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
       return { ok, observed:{ ...rest, svg:hash(svg) } };
     });
   }
-  await check('SMOKE-record-and-edit', 'record opens; edit, undo and redo change and restore the value', async (open)=>{
+  await check('SMOKE-record-and-edit', 'a click opens no record window; edit, undo and redo still change and restore the value', async (open)=>{
     const p = await open();
     const o = await p.evaluate(async (csv)=>{
       await handleFiles([T.csvFile(csv)]); await T.frame();
@@ -188,7 +198,7 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
       const edited = S.data[0]['dim::g']; undo(); const undone = S.data[0]['dim::g']; redo(); const redone = S.data[0]['dim::g'];
       return { modalOpen, title, edited, undone, redone, pts:T.pts(), legend:legendCategories('dim::g').join('/') };
     }, TABLE_A);
-    return { ok:o.modalOpen && o.edited === 'w' && o.undone === 'u' && o.redone === 'w' && o.pts === 3, observed:o };
+    return { ok:!o.modalOpen && o.edited === 'w' && o.undone === 'u' && o.redone === 'w' && o.pts === 3, observed:o };
   });
   await check('SMOKE-save-reload', 'saved CSV reloads with the same rows and the same calibration, not prefilled', async (open)=>{
     const p = await open();
@@ -214,6 +224,137 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
       return { fresh, edges:T.edges(), prefilled:S.calib.prefilled, pts:T.pts(), color:S.enc.color.col, shape:S.enc.shape.col, vOn:isFilterOn('dim::g', 'v') };
     }, TABLE_A);
     return { ok:o.edges === '{"L":0,"R":10,"T":10,"B":0}' && o.pts === 2 && o.color === 'dim::g' && o.vOn === false && o.prefilled === false, observed:o };
+  });
+
+  // ════════ PART: the participant page (click to play, locked items, the log, Finish) ════════
+  const PART_TABLE = 'name,loc::x,loc::y,med::audio,lock::locked\nA,1,2,/__fixture/tone.wav,\nB,2.5,2.5,,\nC,2,3,/__fixture/tone.wav,TRUE\nD,1.5,3.5,/__fixture/tone.wav,no';
+  const STUDY_BOOT = `window.PLEW_HUGO=true;window.PLEW_EXAMPLE='static/dataset/manifest.json';window.PLEW_SETUP='static/dataset/plew-setup-study.json';`;
+  const partLoad = async (p)=>p.evaluate(async (csv)=>{ await handleFiles([T.csvFile(csv, 'part.csv')]); await T.frame(); }, PART_TABLE);
+  const centre = async (p, idx)=>{ const b = await p.locator(`#overlay .pt-shape[data-row="${idx}"]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const drag = async (p, idx, dx, dy)=>{ const [x, y] = await centre(p, idx); await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + dx, y + dy, { steps:6 }); await p.mouse.up(); await p.waitForTimeout(150); };
+  const xy = (p, idx)=>p.evaluate((i)=>[S.data[i]['loc::x'], S.data[i]['loc::y']].join(','), idx);
+
+  await check('PART-page-chrome', 'sidebar, its toggle and plot-size buttons hidden; labels not editable; B does nothing; a dropped file is ignored', async (open)=>{
+    const p = await open(); await partLoad(p);
+    await p.keyboard.press('b');
+    const o = await p.evaluate(async ()=>{
+      const dt = new DataTransfer(); dt.items.add(T.csvFile('name,loc::x,loc::y\nZ,1,1', 'other.csv'));
+      document.querySelector('.main-area').dispatchEvent(new DragEvent('drop', { dataTransfer:dt, bubbles:true, cancelable:true }));
+      await T.wait(200);
+      const hidden = (sel)=>getComputedStyle(document.querySelector(sel)).display === 'none';
+      return { sidebar:hidden('#sidebar'), toggle:hidden('#sidebarToggle'), sizes:hidden('#stageSizeRow'), collapsed:document.getElementById('sidebar').classList.contains('collapsed'),
+        editable:document.querySelectorAll('[contenteditable="true"]').length, rows:S.data.length, dataset:S.datasetName, bar:T.visible('participantBar'),
+        instructions:document.getElementById('instructionLine').textContent === DEFAULT_INSTRUCTIONS };
+    });
+    return { ok:o.sidebar && o.toggle && o.sizes && !o.collapsed && o.editable === 0 && o.rows === 4 && o.dataset === 'part.csv' && o.bar && o.instructions, observed:o };
+  });
+  await check('PART-lock-column', 'lock:: is its own role: never an encoding, not in the tooltip; TRUE locks, "no" and blank do not', async (open)=>{
+    const p = await open(); await partLoad(p);
+    const o = await p.evaluate(()=>({ role:S.cols['lock::locked'].role, candidates:encCandidates().includes('lock::locked'), tooltip:excludeFromTooltip('lock::locked'),
+      locked:S.data.map(rowLocked).join(','), padlocks:document.querySelectorAll('#overlay .pt-lock').length,
+      classes:[...document.querySelectorAll('#overlay .pt-shape')].map(e=>e.classList.contains('locked') ? 'L' : e.classList.contains('draggable') ? 'D' : '?').join(''),
+      upper:(()=>{ const pp = parsePrefix('LOCK::fixed'); return pp && pp.type; })() }));
+    return { ok:o.role === 'lock' && !o.candidates && o.tooltip && o.locked === 'false,false,true,false' && o.padlocks === 1 && o.classes === 'DDLD' && o.upper === 'lock', observed:o };
+  });
+  await check('PART-click-plays', 'a click plays the item\'s sound with no record window; a second click stops it; another item takes over', async (open)=>{
+    const p = await open(); await partLoad(p);
+    const st = ()=>p.evaluate(()=>({ playing:S.playingIndex, ring:[...document.querySelectorAll('#overlay .pt-shape.playing')].map(e=>e.dataset.row).join(','), paused:itemPlayer.paused,
+      modal:document.getElementById('modalOverlay').classList.contains('active') }));
+    let [x, y] = await centre(p, 0); await p.mouse.click(x, y); await p.waitForTimeout(400); const first = await st();
+    [x, y] = await centre(p, 2); await p.mouse.click(x, y); await p.waitForTimeout(400); const other = await st();   // a locked item plays too
+    await p.mouse.click(x, y); await p.waitForTimeout(200); const stopped = await st();
+    const log = await p.evaluate(()=>S.session.events.map(e=>e.type + ':' + e.item).join(','));
+    const ok = first.playing === 0 && first.ring === '0' && !first.paused && !first.modal && other.playing === 2 && other.ring === '2' && !other.paused
+      && stopped.playing === null && stopped.ring === '' && stopped.paused && log === 'play:A,play:C';
+    return { ok, observed:{ first, other, stopped, log } };
+  });
+  await check('PART-no-sound-note', 'an item without audio shows "No sound" beside it for about 2 seconds and logs it', async (open)=>{
+    const p = await open(); await partLoad(p);
+    const [x, y] = await centre(p, 1); await p.mouse.click(x, y); await p.waitForTimeout(200);
+    const shown = await p.evaluate(()=>[...document.querySelectorAll('.item-note')].map(n=>n.textContent).join('|'));
+    await p.waitForTimeout(2100);
+    const o = await p.evaluate(()=>({ after:document.querySelectorAll('.item-note').length, playing:S.playingIndex, log:S.session.events.map(e=>e.type + ':' + e.item).join(',') }));
+    return { ok:shown === 'No sound' && o.after === 0 && o.playing === null && o.log === 'no-sound:B', observed:{ shown, ...o } };
+  });
+  await check('PART-play-error-note', 'a sound that cannot be loaded shows "Sound could not be played" and logs play-error', async (open)=>{
+    const p = await open();
+    await p.evaluate(async ()=>{ await handleFiles([T.csvFile('name,loc::x,loc::y,med::audio\nA,1,2,/__fixture/gone.wav\nB,3,4,/__fixture/gone.wav')]); await T.frame(); });
+    const [x, y] = await centre(p, 0); await p.mouse.click(x, y); await p.waitForTimeout(800);
+    const o = await p.evaluate(()=>({ note:[...document.querySelectorAll('.item-note')].map(n=>n.textContent).join('|'), playing:S.playingIndex, log:S.session.events.map(e=>e.type).join(',') }));
+    return { ok:o.note === 'Sound could not be played' && o.playing === null && o.log === 'play,play-error', observed:o };
+  });
+  await check('PART-drag-and-lock', 'an unlocked item drags, a locked one does not; Undo restores and is logged', async (open)=>{
+    const p = await open(); await partLoad(p);
+    const lockedBefore = await xy(p, 2); await drag(p, 2, 80, 60); const lockedAfter = await xy(p, 2);
+    const freeBefore = await xy(p, 0); await drag(p, 0, 80, 60); const freeAfter = await xy(p, 0);
+    const btnAfterMove = await p.evaluate(()=>document.getElementById('participantUndoBtn').disabled);
+    await p.click('#participantUndoBtn'); await p.waitForTimeout(100);
+    const undone = await xy(p, 0);
+    const o = await p.evaluate(()=>({ btn:document.getElementById('participantUndoBtn').disabled, log:S.session.events.map(e=>e.type + ':' + (e.item || '')).join(','),
+      move:(()=>{ const m = S.session.events.find(e=>e.type === 'move'); return m && !!(m.from && m.to); })(), playing:S.playingIndex }));
+    const ok = lockedBefore === lockedAfter && freeBefore !== freeAfter && !btnAfterMove && undone === freeBefore && o.btn && o.log === 'move:A,undo:A' && o.move && o.playing === null;
+    return { ok, observed:{ locked:lockedBefore === lockedAfter, moved:freeBefore !== freeAfter, undoEnabled:!btnAfterMove, restored:undone === freeBefore, ...o } };
+  });
+  await check('PART-study-dataset', 'the start-page dataset loads: 40 items, 5 locked, its own instruction line, legend for reading only', async (open)=>{
+    const p = await open(STUDY_BOOT); await waitExample(p);
+    const o = await p.evaluate(()=>({ rows:S.data.length, pts:T.pts(), inFrame:T.inFrame(), locked:document.querySelectorAll('#overlay .pt-shape.locked').length,
+      padlocks:document.querySelectorAll('#overlay .pt-lock').length, enc:[S.enc.color.col, S.enc.size.col, S.enc.shape.col].join('/'),
+      instructions:document.getElementById('instructionLine').textContent.startsWith('Click an item to hear it.') && S.instructions !== '',
+      legendInputs:document.querySelectorAll('#mapLegendBody input, #mapLegendBody select, #mapLegendBody [onclick]').length,
+      empty:T.visible('emptyState'), svg:T.svg() }));
+    const { svg, ...rest } = o;
+    const ok = o.rows === 40 && o.pts === 40 && o.inFrame === 40 && o.locked === 5 && o.padlocks === 5 && o.enc === 'standard/match/language' && o.instructions && o.legendInputs === 0 && !o.empty;
+    return { ok, observed:{ ...rest, svg:hash(svg) } };
+  });
+  await check('PART-reload-keeps-work', 'moves and the log survive a reload of the tab; the participant code too', async (open)=>{
+    const p = await open(STUDY_BOOT); await waitExample(p);
+    const idx = await p.evaluate(()=>S.data.findIndex(r=>!rowLocked(r)));
+    await drag(p, idx, 70, 40);
+    await p.evaluate(()=>{ const i = document.getElementById('participantCode'); i.value = 'P07'; i.dispatchEvent(new Event('input')); });
+    const before = await p.evaluate((i)=>[S.data[i].F2_lobanov, S.data[i].F1_lobanov].join(','), idx);
+    await p.reload(); await waitExample(p);
+    const o = await p.evaluate((i)=>({ pos:[S.data[i].F2_lobanov, S.data[i].F1_lobanov].join(','), log:S.session.events.map(e=>e.type).join(','),
+      code:document.getElementById('participantCode').value, moved:S.data.filter((r, j)=>r.F2_lobanov !== S.originalData[j].F2_lobanov).length }), idx);
+    return { ok:o.pos === before && o.log === 'move,reload' && o.code === 'P07' && o.moved === 1, observed:{ same:o.pos === before, log:o.log, code:o.code, moved:o.moved } };
+  });
+  await check('PART-finish-downloads', 'Finish gives a results CSV (moved values, lock column, calibration row) and a JSON log, named with the participant code', async (open)=>{
+    const p = await open(); await partLoad(p);
+    await drag(p, 0, 80, 60);
+    const moved = await xy(p, 0);
+    await p.click('#finishBtn');
+    const panel = await p.evaluate(()=>document.getElementById('finishOverlay').classList.contains('active'));
+    await p.fill('#participantCode', 'P 07/x');
+    const warnBefore = await p.evaluate(()=>sessionNeedsDownload());
+    const [d1] = await Promise.all([p.waitForEvent('download'), p.click('text=Download results (CSV)')]);
+    const warnHalf = await p.evaluate(()=>sessionNeedsDownload());
+    const [d2] = await Promise.all([p.waitForEvent('download'), p.click('text=Download log')]);
+    const warnAfter = await p.evaluate(()=>sessionNeedsDownload());
+    const csv = fs.readFileSync(await d1.path(), 'utf8').split('\n'), log = JSON.parse(fs.readFileSync(await d2.path(), 'utf8'));
+    await p.keyboard.press('Escape');
+    const closed = await p.evaluate(()=>!document.getElementById('finishOverlay').classList.contains('active'));
+    const o = { panel, names:[d1.suggestedFilename(), d2.suggestedFilename()].join(' '), header:csv[0], rowA:csv[1].split(',').slice(1, 3).join(',') === moved,
+      calibRow:csv.some(l=>l.startsWith('__PLEWMAP_CALIB__')), participant:log.participant, events:log.events.map(e=>e.type).join(','), warn:[warnBefore, warnHalf, warnAfter].join(','), closed };
+    const ok = panel && o.names === 'P_07_x-part-results.csv P_07_x-part-log.json' && o.header === 'name,loc::x,loc::y,med::audio,lock::locked' && o.rowA && o.calibRow
+      && o.participant === 'P 07/x' && o.events === 'move,download,download' && o.warn === 'true,true,false' && closed;
+    return { ok, observed:o };
+  });
+  await check('PART-load-failure-message', 'a dataset that cannot be loaded says so on the page itself, not only in the hidden sidebar', async (open)=>{
+    const p = await open(`window.PLEW_HUGO=true;window.PLEW_EXAMPLE='/__fixture/missing/manifest.json';`);
+    p.on('console', ()=>{}); await waitExample(p);
+    const o = await p.evaluate(()=>({ shown:T.visible('emptyState'), text:document.getElementById('emptyStateText').textContent }));
+    return { ok:o.shown && /^Could not load the dataset/.test(o.text), observed:o };
+  });
+  await check('PART-touch-tap', 'on a touch screen a tap plays the sound (touch dragging is not built yet)', async ()=>{
+    const ctx = await browser.newContext({ viewport:{ width:1024, height:768 }, hasTouch:true, isMobile:true });
+    const p = await ctx.newPage(); p.errors = []; p.on('pageerror', e=>p.errors.push(e.message));
+    await p.route('**/cdnjs.cloudflare.com/**', r=>r.abort());
+    await p.goto(BASE + '/__tool.html');
+    await p.evaluate(()=>{ window.T = { wait:(ms)=>new Promise(r=>setTimeout(r, ms)), csvFile:(t, n)=>new File([t], n || 'data.csv') }; });
+    await p.evaluate(async (csv)=>{ await handleFiles([T.csvFile(csv, 'part.csv')]); useBlankFrame(); await T.wait(250); }, PART_TABLE);
+    const [x, y] = await centre(p, 0); await p.touchscreen.tap(x, y); await p.waitForTimeout(400);
+    const o = await p.evaluate(()=>({ playing:S.playingIndex, log:S.session.events.map(e=>e.type).join(',') }));
+    const errs = p.errors.join('; '); await ctx.close();
+    return { ok:o.playing === 0 && o.log === 'play' && !errs, observed:{ ...o, errors:errs || null } };
   });
 
   // ════════ LEGMIN: the on-map legend's minimised state travels in the setup file ════════
