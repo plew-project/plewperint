@@ -335,6 +335,33 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
       code:document.getElementById('participantCode').value, moved:S.data.filter((r, j)=>r.F2_lobanov !== S.originalData[j].F2_lobanov).length }), idx);
     return { ok:o.pos === before && o.log === 'move,reload' && o.code === 'P07' && o.moved === 1, observed:{ same:o.pos === before, log:o.log, code:o.code, moved:o.moved } };
   });
+  // R6: a save from an earlier version of the table (same file name, same row count, same X and Y columns) must not
+  // be put onto the new rows. Seen on g1-map1: moves made on the mock board came back on the real one.
+  await check('R6-reload-changed-data', 'a reload after the table changed under the same name and size restores nothing; an unchanged table still restores', async (open)=>{
+    const p = await open(STUDY_BOOT); await waitExample(p);
+    let variant = false;
+    const original = fs.readFileSync(path.join(ROOT, 'static', 'dataset', 'study.csv'), 'utf8');
+    const lines = original.split('\n'), swapped = [lines[0], lines[2], lines[1], ...lines.slice(3)].join('\n');   // rows 1 and 2 swapped: same name, size and columns
+    await p.route('**/dataset/study.csv', route=>variant ? route.fulfill({ status:200, contentType:'text/csv', body:swapped }) : route.continue());
+    const idx = await p.evaluate(()=>S.data.findIndex(r=>!rowLocked(r)));
+    await drag(p, idx, 70, 40);
+    const state = ()=>p.evaluate(()=>({ moved:S.data.filter((r, j)=>r.F2_lobanov !== S.originalData[j].F2_lobanov || r.F1_lobanov !== S.originalData[j].F1_lobanov).length,
+      log:S.session.events.map(e=>e.type).join(',') }));
+    await p.reload(); await waitExample(p);
+    const same = await state();
+    variant = true; await p.reload(); await waitExample(p);
+    const changed = await state();
+    const o = { same, changed };
+    return { ok:same.moved === 1 && same.log === 'move,reload' && changed.moved === 0 && changed.log === '', observed:o };
+  });
+  await check('R15-tooltip-hint', 'hovering a study item shows its ID and a sound icon, no click instructions and none of the answer (desc::) columns', async (open)=>{
+    const p = await open(`window.PLEW_HUGO=true;window.PLEW_EXAMPLE='static/g1-map1/manifest.json';window.PLEW_SETUP='static/g1-map1/plew-setup-g1-map1.json';`); await waitExample(p);
+    const [x, y] = await centre(p, 0);
+    await p.mouse.move(x, y); await p.waitForTimeout(150);
+    const o = await p.evaluate(()=>({ text:document.getElementById('tooltip').innerText, visible:document.getElementById('tooltip').classList.contains('visible') }));
+    const ok = o.visible && /ID:\s*A/.test(o.text) && /🎵/.test(o.text) && !/click|edit|compare|mark/i.test(o.text) && !/Ta\d|Du\d|correct|stimulus/i.test(o.text);
+    return { ok, observed:o };
+  });
   await check('PART-finish-downloads', 'Finish gives a results CSV (moved values, lock column, calibration row) and a JSON log, named with the participant code', async (open)=>{
     const p = await open(); await partLoad(p);
     await drag(p, 0, 80, 60);

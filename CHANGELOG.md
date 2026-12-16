@@ -2,6 +2,18 @@
 
 All notable changes to **plew-map** in this repo. Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased] — plewperint: stale saved moves, hover hint
+
+### Fixed
+- **Old moves came back after the data changed.** On g1-map1, squares C and D appeared up among the top figures instead of in the middle: in a tab where the mock version had been tried, a reload put back the moves made on the mock board, because the real table has the same file name, row count and columns. The saved work now carries a fingerprint of the table, and is restored only onto the very same table (R6). Work saved before this fix is not restored.
+- **The hover summary no longer says "Click to view · Shift+click edit · Alt+click compare B · Ctrl/Cmd+click mark".** None of that applies on the participant page. It now shows the item's ID and a 🎵 (R15).
+
+### Developer tooling
+- `behaviour.js`: `R6-reload-changed-data` and `R15-tooltip-hint`; both fail on the previous version.
+
+### Documentation
+- R16 (old-school dot colour wording) and R17 (hum loudness) closed by the team's decision and removed from `STUDY-PAGES-TODO.md`. `CODE-MAP.md`, `README-plew-map.md` and `how-it-works.html` describe the new restore rule and the hover summary.
+
 ## [Unreleased] — plewperint: real study data
 
 ### Changed

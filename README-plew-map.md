@@ -29,7 +29,7 @@ There is no sidebar, no file drop and no record window.
 
 An item with no sound shows **No sound** beside it for two seconds. If a sound file cannot be loaded (a broken link, for example), the note says **Sound could not be played**. Locked items play like any other.
 
-Hovering over an item shows a short summary of it.
+Hovering over an item shows a short summary of it: its `ID` and other plain columns, and a 🎵 if it has a sound. Columns starting with `desc::`, `med::`, `res::`, `loc::` or `lock::` are never shown there.
 
 ### Moving items
 
@@ -41,7 +41,7 @@ Hovering over an item shows a short summary of it.
 
 Items with a **padlock** are locked. They cannot be dragged; only the researcher can unlock them, by changing the CSV.
 
-The work is kept in the browser tab as it happens. If the page is reloaded, the moves are still there. Closing the tab ends the session, so participants should download their files first. If they try to close or leave the page with moves that are not yet in both downloads, the browser asks first.
+The work is kept in the browser tab as it happens. If the page is reloaded, the moves are still there. If the researcher has changed the page's data since (a new CSV, even under the same name), the earlier moves are not put back: the page starts fresh, because the old moves would land on the wrong items. Closing the tab ends the session, so participants should download their files first. If they try to close or leave the page with moves that are not yet in both downloads, the browser asks first.
 
 Dragging needs a mouse or a trackpad. On a touch screen a tap plays the sound, but items cannot be dragged yet.
 

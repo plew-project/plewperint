@@ -796,7 +796,8 @@ const S = {
   instructions:'',                        // participant instruction line; '' means DEFAULT_INSTRUCTIONS
   ui:{},                                  // participant-page wording from the setup file; missing keys fall back to DEFAULT_UI
   playingIndex:null,                      // _index of the row whose sound is playing
-  session:{ started:null, participant:'', events:[], lastChange:null, downloads:{} }   // participant log; see PARTICIPANT SESSION
+  session:{ started:null, participant:'', events:[], lastChange:null, downloads:{} },  // participant log; see PARTICIPANT SESSION
+  dataFingerprint:''                      // hash of the table as loaded; a saved session is restored only onto the same table
 };
 const MAX_UNDO = 40;
 const ZOOM_MIN = 0.2, ZOOM_MAX = 12;
@@ -2586,6 +2587,7 @@ function ingestCSV(text, filename){
   realData.forEach((r,i)=>{ r._index = i; });
   S.headers = headers; S.data = realData;
   S.originalData = realData.map(r=>({...r}));
+  S.dataFingerprint = dataFingerprint(headers, realData);
   S.undoStack = []; S.redoStack = []; S.changeLog = [];
   stopRowAudio();
   S.session = { started:new Date().toISOString(), participant:'', events:[], lastChange:null, downloads:{} };
@@ -3937,15 +3939,15 @@ function showTooltip(e,row){
   const fields = S.headers.filter(h=>!excludeFromTooltip(h)).slice(0,5);
   let html = fields.map(h=>`<strong>${escHtml(displayName(h))}:</strong> ${escHtml(row[h])}`).join('<br>');
   const media = getRowMedia(row);
-  html += `<div class="tooltip-hint">`;
+  // No click instructions here: on the participant page a click plays the sound, and there is no viewing or editing (R15).
+  const notes = [];
   if (S.stackInfo && S.stackInfo.stackSize[row._index] > 1 && !jitterOn()){
-    html += `<span style="opacity:0.85;">${S.stackInfo.stackSize[row._index]} records here · </span>`;
+    notes.push(`<span style="opacity:0.85;">${S.stackInfo.stackSize[row._index]} records here</span>`);
   }
   if (media.length){
-    const icons = [...new Set(media.map(m=>m.type==='video'?'🎬':m.type==='audio'?'🎵':'📷'))].join('');
-    html += `${icons} `;
+    notes.push([...new Set(media.map(m=>m.type==='video'?'🎬':m.type==='audio'?'🎵':'📷'))].join(''));
   }
-  html += `Click to view · Shift+click edit · Alt+click compare B · Ctrl/Cmd+click mark</div>`;
+  if (notes.length) html += `<div class="tooltip-hint">${notes.join(' · ')}</div>`;
   tip.innerHTML = html;
   tip.classList.add('visible');
   moveTooltip(e);
@@ -4471,6 +4473,15 @@ function logSession(type, row, extra){
   saveSession();
   updateFinishGate();
 }
+// A short hash (FNV-1a, 32 bit) of the headers and every cell of the table as loaded. Saved work carries it, so a save
+// made on an earlier version of a table with the same file name is not put onto the new rows (finding R6).
+function dataFingerprint(headers, rows){
+  let h = 0x811c9dc5;
+  const feed = (str)=>{ for (let i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } h ^= 0x1f; h = Math.imul(h, 16777619) >>> 0; };
+  headers.forEach(feed);
+  rows.forEach(r=>headers.forEach(k=>feed(String(r[k] ?? ''))));
+  return headers.length + 'x' + rows.length + '-' + h.toString(16);
+}
 function sessionKey(){
   return SESSION_KEY_PREFIX + (S.datasetName || 'dataset');
 }
@@ -4482,14 +4493,14 @@ function saveSession(){
     if (o && (o[S.locX] !== r[S.locX] || o[S.locY] !== r[S.locY])) moved.push([i, r[S.locX], r[S.locY]]);
   });
   try {
-    sessionStorage.setItem(sessionKey(), JSON.stringify({ rows:S.data.length, locX:S.locX, locY:S.locY, moved, session:S.session }));
+    sessionStorage.setItem(sessionKey(), JSON.stringify({ rows:S.data.length, data:S.dataFingerprint, locX:S.locX, locY:S.locY, moved, session:S.session }));
   } catch(e){ /* storage full or blocked: the session still works, it just will not survive a reload */ }
 }
 // Runs once the dataset and its setup are in place. Only restores a save made for the same table and axes.
 function restoreSession(){
   let saved = null;
   try { saved = JSON.parse(sessionStorage.getItem(sessionKey()) || 'null'); } catch(e){ saved = null; }
-  if (!saved || saved.rows !== S.data.length || saved.locX !== S.locX || saved.locY !== S.locY) return false;
+  if (!saved || saved.data !== S.dataFingerprint || saved.rows !== S.data.length || saved.locX !== S.locX || saved.locY !== S.locY) return false;
   saved.moved.forEach(([i, x, y])=>{
     const r = S.data[i];
     if (r){ r[S.locX] = x; r[S.locY] = y; }

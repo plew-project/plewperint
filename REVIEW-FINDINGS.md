@@ -31,7 +31,7 @@ For a picture of how the pieces fit together, see the [How it works](how-it-work
 | [R3](#r3-copied-examples-still-in-the-repository) | The seven copied example pages and their files are still in the repository | Clean-up | About 150 files, unlinked | Small |
 | [R4](#r4-unreachable-editor-code) | The record window, transcript viewer, sidebar and demos are unreachable but still in `plew-map.html` | Clean-up | A larger file to read and maintain | Large |
 | [R5](#r5-points-under-the-zoom-bar-or-legend-cannot-be-clicked) | Points under the zoom controls or the on-map legend cannot be clicked | Bug | A participant must zoom, pan or move the legend first | Small |
-| [R6](#r6-saved-work-is-matched-by-file-name-and-row-count) | Saved work in a tab is matched to the table by file name and row count only | Note | A changed CSV with the same name and size, in a tab opened before the change, gets the old moves | Small |
+| [R6](#r6-saved-work-is-matched-by-file-name-and-row-count) | Saved work in a tab is matched to the table by file name and row count only | Bug | **Fixed.** Was: moves made on the mock g1-map1 came back on the real one after a reload | Small |
 | [R7](#r7-results-are-sent-by-hand) | Results reach the researcher only by the participant sending two files | Planned | Depends on participants; email delivery is planned | Medium |
 | [R8](#r8-the-tool-file-is-still-called-plew-maphtml) | The tool file could be renamed `plewperint.html` | Possible | Name only; 55 mentions in 15 files | Small |
 | [R9](#r9-long-instructions-push-the-map-down) | The study pages' long instructions push the map below the fold | Planned | Participants scroll to see the bottom row; a plan for an instructions window is written | Small |
@@ -40,9 +40,9 @@ For a picture of how the pieces fit together, see the [How it works](how-it-work
 | [R12](#r12-some-messages-are-english-only) | A few short messages are English only | Open | No sound, play error, download confirmations, loading messages | Small |
 | [R13](#r13-the-participant-code-is-typed-on-each-page) | The participant code is typed again on map 2 | Note | One more step for the participant | Small |
 | [R14](#r14-mock-boards-titles-showed-a-broken-character) | The mock boards' titles showed "MOCK �" | Bug | **Fixed** | Small |
-| [R15](#r15-the-hover-hint-lists-editor-clicks) | The hover summary still says "Click to view · Shift+click edit …" | Bug | Wrong hint, English only | Small |
-| [R16](#r16-old-school-instructions-say-blue-the-figures-are-black) | Old-school instructions say "blue lines and dots"; the figures' dots are black | Content | Waiting for the team | Small |
-| [R17](#r17-hums-are-louder-than-the-recordings) | Hums are 5–9 dB louder than the recordings | Content | Left as uploaded | Small |
+| [R15](#r15-the-hover-hint-lists-editor-clicks) | The hover summary still said "Click to view · Shift+click edit …" | Bug | **Fixed** | Small |
+| [R16](#r16-old-school-instructions-say-blue-the-figures-are-black) | Old-school instructions say "blue lines and dots" | Content | **Closed:** the team keeps the wording | — |
+| [R17](#r17-hums-are-louder-than-the-recordings) | Hums are 5–9 dB louder than the recordings | Content | **Closed:** the team finds it fine | — |
 | [R18](#r18-sound-file-names-and-the-published-csv-give-the-answer-away) | Sound file names and the published CSV give the answer away | Note | Renaming deferred | Small |
 
 Suggested order for what remains: B2 (apostrophes), then on-demand media (the rest of P2), then B4 and B5.
@@ -309,6 +309,8 @@ The zoom controls sit over the top-right corner of the map and the on-map legend
 
 `restoreSession()` puts moves back by row position if the save in `sessionStorage` has the same file name, row count and X and Y columns. If the researcher replaced the CSV with a different one of the same name and length while a participant's tab stayed open, a reload in that tab would put the old moves onto the new rows. A new tab is not affected. **Note;** a hash of the original rows in the save would close it.
 
+**Fixed, December 2026.** It happened for real: g1-map1 kept its file name (`g1-map1.csv`), its 8 rows and its `x`/`y` columns when the mock data were replaced by the real data, so in a tab used for testing the mock version, a reload put squares C and D at their old mock-board positions (946, 209 and 1051, 209), up among the top figures of the new, larger board. The save now carries `dataFingerprint()`, a hash of the table as loaded (`S.dataFingerprint`), and `restoreSession()` restores only onto a table with the same fingerprint. Saves written before the fix have no fingerprint and are not restored. Check: `R6-reload-changed-data` (rows 1 and 2 swapped under the same name: nothing restored; unchanged table: restored).
+
 ### R7. Results are sent by hand
 
 The participant downloads the results CSV and the log and sends them. Planned: send both to an email address (or another collection point) from the **Finish** window. That needs a server or a form service, and decisions about consent and storage, so it was left out of this change. `buildSessionLog()` and `generateCSV()` already produce the two payloads. **Planned.**
@@ -365,15 +367,15 @@ The code is stored per page (with that page's saved work), so a participant type
 
 ### R15. The hover hint lists editor clicks
 
-`showTooltip()` ends every hover summary with "Click to view · Shift+click edit · Alt+click compare B · Ctrl/Cmd+click mark", left from the editor. On the participant page a click plays the sound and the modifier clicks do nothing, so the hint is wrong, and it is English only. Found while checking that the hover summary does not show the answer columns (it does not: `excludeFromTooltip()` hides every `desc::` column; it shows `ID` and `kind`). **Open:** replace the hint with nothing, or with a `ui` text such as "Click to listen · drag to move".
+`showTooltip()` ends every hover summary with "Click to view · Shift+click edit · Alt+click compare B · Ctrl/Cmd+click mark", left from the editor. On the participant page a click plays the sound and the modifier clicks do nothing, so the hint is wrong, and it is English only. Found while checking that the hover summary does not show the answer columns (it does not: `excludeFromTooltip()` hides every `desc::` column; it shows `ID` and `kind`). **Fixed, December 2026:** the click instructions are gone; the hint line keeps only the media icon and the "N records here" note for stacked rows, and is left out when empty. Check: `R15-tooltip-hint`.
 
 ### R16. Old-school instructions say blue; the figures are black
 
-The uploaded old-school figures (`*_old.png`) draw the pitch track as black dots with a white outline and word boundaries as black dashed lines; the old-school instructions say "The blue lines and dots…" / 「青い線や点は…」. **Waiting for the team:** change the text or re-export the figures. Listed in `STUDY-PAGES-TODO.md`.
+The uploaded old-school figures (`*_old.png`) draw the pitch track as black dots with a white outline and word boundaries as black dashed lines; the old-school instructions say "The blue lines and dots…" / 「青い線や点は…」. **Closed, December 2026:** the team confirmed the figures are meant as blue-dot figures and keeps the wording as it is. (A colour sample of the uploaded `*_old.png` files, taken in this review, found the dots near-black with a white outline; if they are re-exported, the wording already fits.)
 
 ### R17. Hums are louder than the recordings
 
-Every `*_hum.wav` is normalised to a peak of −0.1 dBFS; while sounding they average −12 to −18 dBFS against about −22 dBFS for the recordings. Participants switching between a square and a circle hear a jump of 5–9 dB. **Left as uploaded** at the team's request; listed in `STUDY-PAGES-TODO.md`.
+Every `*_hum.wav` is normalised to a peak of −0.1 dBFS; while sounding they average −12 to −18 dBFS against about −22 dBFS for the recordings. Participants switching between a square and a circle hear a jump of 5–9 dB. **Closed, December 2026:** the team finds the loudness fine; no change.
 
 ### R18. Sound file names and the published CSV give the answer away
 

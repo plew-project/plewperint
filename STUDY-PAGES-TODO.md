@@ -4,15 +4,15 @@ The four study pages now run on the real recordings, hums and figures (uploaded 
 
 ## Saved for the next pull request
 
-1. **Old-school wording: dot colour.** The old-school figures show the pitch track as **black dots with a white outline**, and the word boundaries as black dashed lines. The old-school instructions (g1-map1, g2-map2) say "The blue lines and dots…" / 「青い線や点は…」. Either change the text (for example "The black dots…" / 「黒い点は…」) or re-export the figures with blue dots. **Waiting for the team's decision.** Text is in the `instructions` field of `static/g1-map1/plew-setup-g1-map1.json` and `static/g2-map2/plew-setup-g2-map2.json`; figures in their `figures/` folders (then rebuild the boards, see `STUDY-LAYOUT.md`).
-2. **Hum loudness.** Every hum is normalised to full scale (peak −0.1 dBFS), about 5–9 dB louder than its sentence (speech averages about −22 dBFS while sounding, hums −12 to −18 dBFS). Left as uploaded; lower the hums if the team finds the jump too much.
-3. **Neutral file names.** A participant who opens the browser's developer tools sees which sound each square and each circle plays. With the uploaded names, the square playing `Ta1.wav` and the circle playing `Ta1_hum.wav` give the answer away. Suggested names, if the team agrees:
+Decided and closed: the old-school instructions keep "blue lines and dots" (R16), and the hum loudness stays as uploaded (R17).
+
+1. **Neutral file names.** A participant who opens the browser's developer tools sees which sound each square and each circle plays. With the uploaded names, the square playing `Ta1.wav` and the circle playing `Ta1_hum.wav` give the answer away. Suggested names, if the team agrees:
    - orange squares: `rec-A.wav` … `rec-H.wav`, by the square's letter;
    - hum circles: `hum-1.wav` … `hum-8.wav`, by the figure's number;
    - `figures/` and the answer key (`desc::` columns, `<page>-layout.csv`) moved out of `static/`, which is published, into a folder the site does not serve.
 
    The renaming is a change to `tools/study/make-study-boards.py` (write the copies under the new names) plus one key file mapping old to new names. Suggested key, using the current order: see the table in section "Suggested key" below. **Not done: the file names stay as uploaded for now.**
-4. **The answer is also in the published CSV.** `desc::correct_figure` is not shown on the page (not even on hover), but anyone who opens `/g1-map1/g1-map1.csv` can read it, and the repository is public. Goes with item 3.
+2. **The answer is also in the published CSV.** `desc::correct_figure` is not shown on the page (not even on hover), but anyone who opens `/g1-map1/g1-map1.csv` can read it, and the repository is public. Goes with item 1.
 
 ## Wording still to review
 
@@ -35,7 +35,7 @@ Map 2 pages (g1-map2, g2-map2), Finish window:
 - [ ] "Your completion keyword:" / 「完了キーワード：」
 - [ ] **`keyword`: still empty, so the page shows a red `[keyword]`.** Set it in `static/g1-map2/plew-setup-g1-map2.json` and `static/g2-map2/plew-setup-g2-map2.json`.
 
-## Suggested key for neutral names (item 3, not applied)
+## Suggested key for neutral names (item 1, not applied)
 
 Both pages of a set use the same letters and numbers, so one table per set covers two pages.
 
