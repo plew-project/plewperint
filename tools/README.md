@@ -8,6 +8,8 @@ Everything needed to check a change to Maplew. Written to be run by a person or 
 | `checks/code-health.js` | Static checks, no browser: the script parses, no orphaned functions or variables, every handler and element id exists, `CODE-MAP.md` matches the code, examples are consistent, verification stamp. |
 | `checks/behaviour.js` | Browser tests: the editor, both demos, every example page, and break tests named after the finding they guard (`B1-*`, `P1-*`, `B3-*`, `P2-*`). |
 | `checks/links.js` | Link check on a built site served under a sub-folder. |
+| `study/make-study-boards.py` | Builds the four study pages' boards, item tables and layout files from their uploaded figures and sounds (see `STUDY-LAYOUT.md`). Not a check. |
+| `mock/make-mock-board.py`, `mock/synth.ps1` | Made the two mock boards (`static/mock/`). Not a check. |
 
 ## Running
 

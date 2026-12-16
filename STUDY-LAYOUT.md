@@ -1,0 +1,108 @@
+# Study pages: data layout and how to score the results
+
+For whoever processes the participants' files. Everything here can be read with plain Python (the `csv` module) or any spreadsheet; no special tools are needed.
+
+## The design
+
+| Page | Group | Order | Figures | Sentence set | Items |
+|---|---|---|---|---|---|
+| `/g1-map1/` | 1 | first | old-school (spectrograms) | A | Du5, Ta1, Ta2, Ta4, Ta5, Ta6, Ta7, Ta8 |
+| `/g1-map2/` | 1 | last | new-wave (periograms, with hums) | B | Du5, Tb3, Tb4, Tb5, Tb6, Tb7, Tb8, Tb9 |
+| `/g2-map1/` | 2 | first | new-wave | A | as g1-map1 |
+| `/g2-map2/` | 2 | last | old-school | B | as g1-map2 |
+
+Set A is test sentence A by 7 speakers, set B test sentence B by 7 speakers; every page also has the dummy sentence D (`Du5`). Both pages that use the same set have **the same figure order and the same square letters**; only the style of the figures differs.
+
+## The board
+
+Each page shows one picture, `static/<page>/<page>-board.png`, **2400 × 1670 pixels**: an empty band 110 px high across the top (it keeps the map's zoom controls clear of the figures), then a 3 × 3 grid of 800 × 520 cells. The middle cell holds the 8 orange squares at the start; the other 8 cells hold the figures, numbered **1 to 8 clockwise from the top left**:
+
+```
+ 1  2  3
+ 8  ·  4        · = start area with the orange squares A–H
+ 7  6  5
+```
+
+**Coordinates.** Every `x`, `y` in the study's files is in board pixels: `x` from the left edge, `y` from the top edge, downwards. The page's calibration is exactly that (`L 0, R 2400, T 0, B 1670`), so a value in the results is a position on the board picture, no conversion needed.
+
+**Which figure is which** is random but fixed. It comes from `SEED` in `tools/study/make-study-boards.py`; running the script again gives the same boards. The script also makes sure no square's letter matches its figure's number (A is never on figure 1, B never on 2, and so on).
+
+## The files, per page (`static/<page>/`)
+
+| File | What it is |
+|---|---|
+| `<page>.csv` | The items the page loads. One row per orange square (and per blue hum circle on new-wave pages). |
+| `<page>-layout.csv` | **The scoring key**: where each figure is on the board. Not loaded by the page. |
+| `<page>-board.png`, `.calib.txt` | The board picture and its size. Made by the script. |
+| `figures/` | The uploaded figure pictures the board is made from. Not loaded by the page. |
+| `Ta1.wav` … | The recordings; `…_hum.wav` the hums (new-wave pages). Names as uploaded. |
+| `manifest.json`, `plew-setup-<page>.json` | What the page fetches, and its look and wording. |
+
+### `<page>.csv` columns
+
+| Column | Meaning |
+|---|---|
+| `ID` | `A`–`H` for the orange squares, `hum 1`–`hum 8` for the hum circles. This is what participants see when they hover. |
+| `kind` | `recording` (orange square, movable) or `hum` (blue circle, locked) |
+| `x`, `y` | Position on the board. In the page's own CSV: the starting position. In a participant's results CSV: where they left it. |
+| `desc::stimulus` | The stimulus: `Ta1`, `Du5`, … |
+| `desc::correct_figure` | The figure (1–8) that shows this stimulus: the right answer |
+| `med::audio` | The sound file |
+| `lock::locked` | `TRUE` for the hum circles |
+
+### `<page>-layout.csv` columns
+
+One row per figure, plus a row with `figure` = `0` for the start area (the middle cell).
+
+| Column | Meaning |
+|---|---|
+| `page`, `group`, `map`, `style`, `sentence_set` | Which page this is |
+| `figure` | 1–8 (0 = start area) |
+| `stimulus` | The stimulus the figure shows |
+| `figure_file` | The uploaded picture it was made from |
+| `x0`, `y0`, `x1`, `y1` | **The figure's rectangle** on the board: left, top, right, bottom (right and bottom not included) |
+| `cell_x0` … `cell_y1` | The figure's whole grid cell, margins included. Use it to count a square dropped just outside the picture's frame; the cells touch, so every point on the board below the top band falls in exactly one cell. |
+| `hum_audio` | The hum file for that figure (new-wave pages) |
+
+## What a participant sends
+
+From each page: `<code>-<page>-results.csv` (the page's CSV with the final positions, plus one last row whose `ID` is `__PLEWMAP_CALIB__`, holding the calibration; skip it) and `<code>-<page>-log.json` (every play, move, undo and download with its time). See the user guide, "What the two files hold".
+
+## Scoring, in plain Python
+
+A square counts as placed on the figure whose rectangle contains its final `x`, `y`. Tested on a real download:
+
+```python
+import csv
+
+def score(results_csv, layout_csv, area=''):          # area='' : the figure itself; area='cell_' : its whole cell
+    figs = [f for f in csv.DictReader(open(layout_csv, encoding='utf-8')) if f['figure'] != '0']
+    def figure_at(x, y):
+        for f in figs:
+            if float(f[area + 'x0']) <= x < float(f[area + 'x1']) and float(f[area + 'y0']) <= y < float(f[area + 'y1']):
+                return int(f['figure'])
+        return None                                    # still in the start area, in a margin, or in the top band
+    out = []
+    for r in csv.DictReader(open(results_csv, encoding='utf-8')):
+        if r['ID'] == '__PLEWMAP_CALIB__' or r['kind'] != 'recording':
+            continue
+        placed = figure_at(float(r['x']), float(r['y']))
+        out.append({'square': r['ID'], 'stimulus': r['desc::stimulus'], 'placed_on': placed,
+                    'correct_figure': int(r['desc::correct_figure']), 'correct': placed == int(r['desc::correct_figure'])})
+    return out
+
+for row in score('P07-g2-map1-results.csv', 'static/g2-map1/g2-map1-layout.csv'):
+    print(row)
+```
+
+The results CSV carries `desc::stimulus` and `desc::correct_figure` itself, so the layout file is only needed to turn a position into a figure number. Two squares on one figure, or a figure left empty, show up as repeated or missing `placed_on` values.
+
+## Rebuilding the boards
+
+If a figure or the order has to change: replace the file in `static/<page>/figures/`, or change `SETS`, `PAGES` or `SEED` in the script, then from the repository root:
+
+```bash
+python3 tools/study/make-study-boards.py
+```
+
+It rewrites the board, its `.calib.txt`, `<page>.csv`, `<page>-layout.csv` and `manifest.json` for all four pages, and the `calib` and `title` in each setup file (nothing else in it). **Changing `SEED` or the sets changes the answer key**: never do it once participants have started. Then run the checks in `tools/code-userguide-review.md`.

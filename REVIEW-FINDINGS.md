@@ -40,6 +40,10 @@ For a picture of how the pieces fit together, see the [How it works](how-it-work
 | [R12](#r12-some-messages-are-english-only) | A few short messages are English only | Open | No sound, play error, download confirmations, loading messages | Small |
 | [R13](#r13-the-participant-code-is-typed-on-each-page) | The participant code is typed again on map 2 | Note | One more step for the participant | Small |
 | [R14](#r14-mock-boards-titles-showed-a-broken-character) | The mock boards' titles showed "MOCK �" | Bug | **Fixed** | Small |
+| [R15](#r15-the-hover-hint-lists-editor-clicks) | The hover summary still says "Click to view · Shift+click edit …" | Bug | Wrong hint, English only | Small |
+| [R16](#r16-old-school-instructions-say-blue-the-figures-are-black) | Old-school instructions say "blue lines and dots"; the figures' dots are black | Content | Waiting for the team | Small |
+| [R17](#r17-hums-are-louder-than-the-recordings) | Hums are 5–9 dB louder than the recordings | Content | Left as uploaded | Small |
+| [R18](#r18-sound-file-names-and-the-published-csv-give-the-answer-away) | Sound file names and the published CSV give the answer away | Note | Renaming deferred | Small |
 
 Suggested order for what remains: B2 (apostrophes), then on-demand media (the rest of P2), then B4 and B5.
 
@@ -299,7 +303,7 @@ The record window, editor and comparison, the ELAN and TextGrid viewer, the side
 
 The zoom controls sit over the top-right corner of the map and the on-map legend over the bottom-left; both are above the points. With the default 6% padding a point at the edge of the data range can sit under either. The participant has to zoom or pan, minimise the legend, or drag the legend or the zoom bar (both have a ⋮⋮ handle) aside. Found by the first version of `PART-no-sound-note`, whose test point sat under the zoom bar. **Undo** and **Finish** were moved into the header above the map for the same reason.
 
-**Possible fix.** Give the study's setup file enough padding (edge values) that no point sits in those corners, or start the legend minimised (the setup file can say so). **Open.**
+**Possible fix.** Give the study's setup file enough padding (edge values) that no point sits in those corners, or start the legend minimised (the setup file can say so). **Open** in the tool. **Avoided on the study pages (December 2026):** their boards start with an empty band 110 px high, so the zoom controls sit over blank space (the first real board put figure 3's hum circle under them); the on-map legend is off. See `TOP` in `tools/study/make-study-boards.py`.
 
 ### R6. Saved work is matched by file name and row count
 
@@ -358,3 +362,20 @@ The code is stored per page (with that page's saved work), so a participant type
 ### R14. Mock boards' titles showed a broken character
 
 `tools/mock/make-mock-board.py` wrote the setup files without naming an encoding, so on Windows the `·` in "MOCK · …" was saved as a single Windows-1252 byte, which is not valid UTF-8; the page showed "MOCK � …". **Fixed, December 2026:** the byte replaced in both mock setup files, the script now writes UTF-8, and `SMOKE-page-*` fails on a title containing the replacement character.
+
+### R15. The hover hint lists editor clicks
+
+`showTooltip()` ends every hover summary with "Click to view · Shift+click edit · Alt+click compare B · Ctrl/Cmd+click mark", left from the editor. On the participant page a click plays the sound and the modifier clicks do nothing, so the hint is wrong, and it is English only. Found while checking that the hover summary does not show the answer columns (it does not: `excludeFromTooltip()` hides every `desc::` column; it shows `ID` and `kind`). **Open:** replace the hint with nothing, or with a `ui` text such as "Click to listen · drag to move".
+
+### R16. Old-school instructions say blue; the figures are black
+
+The uploaded old-school figures (`*_old.png`) draw the pitch track as black dots with a white outline and word boundaries as black dashed lines; the old-school instructions say "The blue lines and dots…" / 「青い線や点は…」. **Waiting for the team:** change the text or re-export the figures. Listed in `STUDY-PAGES-TODO.md`.
+
+### R17. Hums are louder than the recordings
+
+Every `*_hum.wav` is normalised to a peak of −0.1 dBFS; while sounding they average −12 to −18 dBFS against about −22 dBFS for the recordings. Participants switching between a square and a circle hear a jump of 5–9 dB. **Left as uploaded** at the team's request; listed in `STUDY-PAGES-TODO.md`.
+
+### R18. Sound file names and the published CSV give the answer away
+
+The sounds keep their uploaded names: a square plays `Ta1.wav` and the circle on its figure plays `Ta1_hum.wav`, which anyone watching the browser's network panel can match. The page's CSV (`desc::correct_figure`) and `<page>-layout.csv` are published with the site, and the repository is public. Nothing of this shows on the page itself. **Deferred:** a suggested renaming (squares by letter, hums by figure number) and moving the key out of `static/` are in `STUDY-PAGES-TODO.md`. Related: R11 (the keyword).
+

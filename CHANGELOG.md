@@ -2,6 +2,25 @@
 
 All notable changes to **plew-map** in this repo. Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased] — plewperint: real study data
+
+### Changed
+- **The four study pages now use the real recordings, hums and figures**, uploaded as `static/blueprints/` and moved into `static/g1-map1/` … `static/g2-map2/` (sounds under their uploaded names, figures in `figures/`). The mock copies were removed from those folders.
+- **The design as intended:** map 1 of both groups uses sentence set A (Du5 and Ta1, Ta2, Ta4–Ta8), map 2 set B (Du5 and Tb3–Tb9); group 1 sees the old-school figures first, group 2 the new-wave ones. (The first version paired g1-map1 with g2-map2 instead.)
+- **Boards built from the figures** by the new `tools/study/make-study-boards.py`: 2400 × 1670 px, the 8 figures numbered 1–8 clockwise from the top left around a middle cell with the orange squares, "Recordings / 英語の音声" in that cell, an empty band at the top so the zoom controls cover nothing. The order is random but fixed (`SEED`), the same for both pages of a set, and no square's letter matches its figure's number.
+- **Item tables:** columns `ID` (A–H, `hum 1`–`hum 8`), `kind`, `x`, `y`, `desc::stimulus`, `desc::correct_figure`, `med::audio`, `lock::locked`. New `<page>-layout.csv` per page gives each figure's rectangle on the board, for scoring.
+- **No title** above the board (it said "MOCK · …").
+
+### Added
+- `STUDY-LAYOUT.md`: the design, the coordinates, the files' columns and a tested Python example for scoring a participant's results.
+- `.DS_Store` in `.gitignore`; the five committed `.DS_Store` files removed.
+
+### Developer tooling
+- `PART-study-pairs` rewritten for the real design: both pages of a set share items, order and sound files; styles alternate; the CSV, the layout file and the board agree; squares start in the middle cell; hum circles sit on their figure.
+
+### Documentation
+- `STUDY-PAGES-TODO.md` now lists what was left for later: the old-school dot colour wording (R16), hum loudness (R17), neutral file names and the published answer key (R18), and the wording still to review. `REVIEW-FINDINGS.md` gains R15–R18 and a note on R5. `README.md`, `CODE-MAP.md` (section 13) and `tools/README.md` updated.
+
 ## [Unreleased] — plewperint: four study pages
 
 ### Added
