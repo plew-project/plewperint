@@ -9,8 +9,10 @@
  * <a href> as the browser resolves it checks that: a same-host link stays inside the sub-folder,
  * answers 200, and (if it has a #fragment) the target page has an element with that id; a link to
  * a file of this repository on GitHub names a path that exists in the working tree.
- * Also checks that the tool's sidebar is hidden (it is a participant page) and that the start page
- * loads the dataset named in content/_index.md.
+ * Also opens every study page (top-level content pages that name a manifest: g1-map1 … and the mock
+ * boards) and checks that each loads its dataset with the sidebar hidden, and that the start page shows
+ * only "Plewperint", with no tool and no links. The map-1 pages' link to map 2 sits in the (hidden)
+ * Finish window; it is checked like any other link.
  * Other outside links are listed, not fetched. Needs Node 18+ and Playwright. Exit code 1 on any FAIL.
  */
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -32,7 +34,10 @@ const server = http.createServer((req, res)=>{
   await new Promise(r=>server.listen(PORT, '127.0.0.1', r));
   const base = `http://127.0.0.1:${PORT}${SUB}`;
   const firstExample = fs.readdirSync(path.join(SITE, 'examples')).find(d=>fs.existsSync(path.join(SITE, 'examples', d, 'index.html')));
-  const pages = ['', 'plew-map/', 'examples/', 'user-guide/', 'how-it-works/', 'code-map/', `examples/${firstExample}/`];
+  // The study pages are the top-level content pages that name a manifest (g1-map1 …, and the mock boards).
+  const study = fs.readdirSync(path.join(ROOT, 'content')).filter(f=>f.endsWith('.md') && f !== '_index.md'
+    && /^\s*manifest\s*=/m.test(fs.readFileSync(path.join(ROOT, 'content', f), 'utf8'))).map(f=>f.replace(/\.md$/, '/')).sort();
+  const pages = ['', 'plew-map/', 'examples/', 'user-guide/', 'how-it-works/', 'code-map/', `examples/${firstExample}/`, ...study];
   const browser = await playwright.chromium.launch();
   let fails = 0, checked = 0; const outside = new Set(), idCache = {};
   const fail = (page, text, href, why)=>{ fails++; console.log(`FAIL ${page || '/'} | "${text}" → ${href} | ${why}`); };
@@ -49,16 +54,21 @@ const server = http.createServer((req, res)=>{
     const resp = await p.goto(base + pg);
     if (!resp || !resp.ok()){ fail(pg, '(page)', base + pg, 'page did not load'); await p.close(); continue; }
     await p.waitForTimeout(300);
-    if (pg === '' || pg === 'plew-map/' || pg.startsWith('examples/') && pg !== 'examples/'){
+    if (pg === 'plew-map/' || study.includes(pg) || pg.startsWith('examples/') && pg !== 'examples/'){
       // The tool is a participant page: no sidebar, so no sidebar links, on any page that shows it.
       const shown = await p.evaluate(()=>{ const e = document.getElementById('sidebar'); return !!e && getComputedStyle(e).display !== 'none'; });
       if (shown) fail(pg, '(sidebar)', '#sidebar', 'the sidebar is visible on a participant page');
     }
     if (pg === ''){
-      // The start page must load the study dataset named in content/_index.md, from inside the sub-folder.
+      // The start page shows only the project name: no tool and no links a participant could follow to other pages.
+      const o = await p.evaluate(()=>({ tool:typeof S !== 'undefined', links:document.links.length, text:document.body.innerText.trim() }));
+      if (o.tool || o.links || o.text !== 'Plewperint') fail(pg, '(start page)', '/', `expected only "Plewperint", got ${JSON.stringify(o)}`);
+    }
+    if (study.includes(pg)){
+      // Each study page must load its own dataset from inside the sub-folder.
       const rows = await p.waitForFunction(()=>typeof S !== 'undefined' && S.data.length && document.querySelectorAll('#overlay .pt-shape').length, null, { timeout:30000 })
         .then(()=>p.evaluate(()=>S.data.length)).catch(()=>0);
-      if (!rows) fail(pg, '(dataset)', 'content/_index.md manifest', 'the start page did not load its dataset');
+      if (!rows) fail(pg, '(dataset)', 'content/' + pg.replace(/\/$/, '.md') + ' manifest', 'the page did not load its dataset');
     }
     const links = await p.evaluate(()=>[...document.querySelectorAll('a[href]')].map(a=>({ text:a.textContent.trim().slice(0, 40), href:a.href, raw:a.getAttribute('href') })));
     for (const l of links){

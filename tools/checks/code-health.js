@@ -166,11 +166,16 @@ if (fs.existsSync(path.join(ROOT, 'how-it-works.html'))){
   check('how-it-works-names-exist', [...new Set(probs)], 'function names in the internals map exist');
 }
 
-// 11. Examples and the start page's dataset: every content page points at a manifest that exists, lists files
-//     that exist, and a setup that parses. content/_index.md (the participant start page) must name one.
-{ const probs = []; const dir = path.join(ROOT, 'content', 'examples'); let n = 0;
+// 11. Pages with a dataset: every example page, and every top-level content page that names a manifest (the study
+//     pages g1-map1 … and the mock boards), points at a manifest that exists, lists files that exist, and a setup
+//     that parses. content/_index.md (the start page) shows no dataset and must not name one.
+{ const probs = []; const dir = path.join(ROOT, 'content', 'examples'); let n = 0, top = 0;
   const pagesToCheck = fs.readdirSync(dir).filter(f=>f !== '_index.md').map(f=>[f, path.join(dir, f)]);
-  pagesToCheck.push(['content/_index.md', path.join(ROOT, 'content', '_index.md')]);
+  fs.readdirSync(path.join(ROOT, 'content')).filter(f=>f.endsWith('.md') && f !== '_index.md').forEach(f=>{
+    const file = path.join(ROOT, 'content', f);
+    if (/^\s*manifest\s*=/m.test(fs.readFileSync(file, 'utf8'))){ pagesToCheck.push(['content/' + f, file]); top++; }
+  });
+  if (/^\s*(manifest|setup)\s*=/m.test(read('content/_index.md'))) probs.push('content/_index.md names a dataset, but the start page (layouts/index.html) shows none');
   pagesToCheck.forEach(([f, file])=>{
     const t = fs.readFileSync(file, 'utf8'); n++;
     const man = (t.match(/manifest\s*=\s*"([^"]+)"/) || [])[1], setup = (t.match(/setup\s*=\s*"([^"]+)"/) || [])[1];
@@ -184,7 +189,7 @@ if (fs.existsSync(path.join(ROOT, 'how-it-works.html'))){
       if (!fs.existsSync(sp)) probs.push(`${f}: setup ${setup} does not exist`);
       else try { const s = JSON.parse(fs.readFileSync(sp, 'utf8')); if (Array.isArray(s.files)) probs.push(`${f}: setup ${setup} looks like a manifest`); } catch (e) { probs.push(`${f}: ${setup} is not valid JSON`); } }
   });
-  check('examples-consistent', probs, `${n - 1} example pages and the start page: manifests and setups in place`); }
+  check('examples-consistent', probs, `${n - top} example pages and ${top} study and mock pages: manifests and setups in place; the start page names no dataset`); }
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);

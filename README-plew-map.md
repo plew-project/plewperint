@@ -12,10 +12,10 @@ This repository has no editor. The look of the plot (axes, calibration, colours,
 
 ### The page
 
-- **An instruction line** above the map. The researcher can change its text (see [The instruction line](#the-instruction-line)). The default is: "Click an item to hear it. Drag items to where you think they belong. Press Finish when you're done."
+- **Instructions** above the map. The researcher sets the text, which can run to several lines and several languages (see [The instruction line](#the-instruction-line)). The default is one line: "Click an item to hear it. Drag items to where you think they belong. Press Finish when you're done."
 - **The map**, with the items, a title and axis labels, and a legend at the bottom left. The legend is for reading only. Press **−** on it to make it smaller, and drag its handle (⋮⋮) to move it.
 - **Zoom controls** at the top right of the map: **+**, **−** and **⌂** (back to the whole map). The mouse wheel also zooms, and dragging the background pans. Zooming and panning never move an item.
-- **Undo** and **Finish** at the top right of the page.
+- **Undo** and **Finish** at the top right of the page. The researcher can change these labels; on the study pages they read **Undo / 一つ前の作業に戻す** and **Finish / 終了**, each on two lines.
 
 There is no sidebar, no file drop and no record window.
 
@@ -54,7 +54,14 @@ Press **Finish**. A small window opens:
 3. Press **Download log**.
 4. Send both files to the researcher.
 
-Both files are named after the code: with the code `P07` and the test dataset they are `P07-study-results.csv` and `P07-study-log.json`. Characters other than letters, digits, `-` and `_` become `_` in the file names. The window can be closed (**×** or **Esc**) and the work continued; download both files again at the end.
+Both files are named after the code and the page's CSV: with the code `P07` on the page `g1-map1` they are `P07-g1-map1-results.csv` and `P07-g1-map1-log.json`. Characters other than letters, digits, `-` and `_` become `_` in the file names. The window can be closed (**×** or **Esc**) and the work continued; download both files again at the end.
+
+The researcher can change every text in this window (see [The page's wording](#the-pages-wording)), and can add a message below the two download buttons that changes once **both** files are downloaded. The study pages use it like this:
+
+- **Map 1** (`/g1-map1/`, `/g2-map1/`): the window asks for the two files first. Once both are downloaded, a link to map 2 appears below the buttons.
+- **Map 2** (`/g1-map2/`, `/g2-map2/`): the window ends the study. Once both files are downloaded, the completion keyword appears below the buttons.
+
+If the participant moves an item after downloading, the link or keyword is hidden again until both files are downloaded again, so the files always match the final positions.
 
 ### What the two files hold
 
@@ -113,9 +120,52 @@ Open the setup file in a text editor and add one line after the opening `{`:
 
 Without it, the page shows the default text quoted at the top of this guide.
 
+To break the text into lines, write `\n` where a new line should start (a blank line is `\n\n`). The study pages use this for the English instructions, a blank line, then the Japanese ones.
+
+#### The page's wording
+
+The button labels and every text in the **Finish** window can be changed with a `ui` section in the setup file. Leave out anything you do not want to change. The study pages' setup files (`static/g1-map1/plew-setup-g1-map1.json` and the others) are full examples.
+
+```json
+"ui": {
+  "undo": "Undo\n一つ前の作業に戻す",
+  "finish": "Finish\n終了",
+  "finishTitle": "Finish / 終了",
+  "finishText": "This is the end of the experiment. …",
+  "participantLabel": "Your participant code\nあなたの参加者ID",
+  "participantPlaceholder": "Crowdworks ID",
+  "downloadResults": "Download results (CSV)\n結果をダウンロードする (CSV)",
+  "downloadLog": "Download log\nlogをダウンロードする",
+  "pendingText": "Your completion keyword appears here after you have downloaded both files.",
+  "doneText": "Your completion keyword: {keyword}",
+  "keyword": "",
+  "nextUrl": "",
+  "nextLabel": ""
+}
+```
+
+| Entry | What it changes |
+|---|---|
+| `undo`, `finish` | The two buttons above the map |
+| `finishTitle`, `finishText` | The title and the text at the top of the Finish window |
+| `participantLabel`, `participantPlaceholder` | The label of the code box, and the grey hint inside it while it is empty |
+| `downloadResults`, `downloadLog` | The two download buttons |
+| `pendingText` | Shown below the download buttons until both files are downloaded |
+| `doneText` | Shown there instead once both files are downloaded |
+| `nextUrl`, `nextLabel` | Where `{link}` goes, and the words shown for it. A relative address such as `../g1-map2/` works both on your computer and on the published site. The link opens in the same tab. |
+| `keyword` | The word shown for `{keyword}` |
+
+Three markers work in all of these texts:
+
+- `{link}` becomes the link to `nextUrl`. While `nextUrl` is empty it shows a red **[link]**.
+- `{keyword}` becomes the keyword. While `keyword` is empty it shows a red **[keyword]**.
+- `[[` … `]]` shows the text between them in red, without the brackets. Use it for wording still to be checked; remove the brackets when it is final.
+
+Anyone who opens the page's files in their browser can read the keyword, so treat it as a light check that a participant reached the end, not as proof.
+
 ### 3. The files in the repository
 
-Put the study files in one folder under `static/`. The test dataset is in `static/dataset/`:
+Put the study files in one folder under `static/`. The four study pages each have their own folder, `static/g1-map1/` to `static/g2-map2/`; what still has to be replaced in them is listed in `STUDY-PAGES-TODO.md`. The older test dataset is in `static/dataset/`:
 
 | File | What it is |
 |---|---|
@@ -131,20 +181,23 @@ The manifest lists the CSV, and any background image or sound files you keep in 
 
 Sounds given as full `https://` links in the CSV are not listed; they are played straight from that address. Without a background image the page draws a plain frame.
 
-### 4. Point the start page at them
+### 4. A page for them
 
-The start page is `content/_index.md`. Its two lines name the manifest and the setup file, relative to `static/`:
+Each study page is a small file in `content/`. For example, `content/g1-map1.md` makes the page `/g1-map1/`:
 
 ```toml
-manifest = "dataset/manifest.json"
-setup = "dataset/plew-setup-study.json"
+layout = "study-map"
+manifest = "g1-map1/manifest.json"
+setup = "g1-map1/plew-setup-g1-map1.json"
 ```
 
-Change them to use another folder. To change the items later, edit the CSV, commit it, and the site serves the new version after its next build.
+The last two lines name the manifest and the setup file, relative to `static/`. To add a page, copy one of these files under a new name and change the two lines. To change the items later, edit the CSV, commit it, and the site serves the new version after its next build.
+
+The start page (`/`) shows only the word "Plewperint", with no links, so a participant who lands there cannot reach the study pages by accident. Send each participant the address of their own page.
 
 ### Trying it before participants do
 
-The page fetches its dataset, and browsers do not allow that for a page opened straight from disk. On your own computer, run `hugo server` in this folder and open http://localhost:1313/. Opened from disk, the page shows "No dataset loaded" and says why.
+The page fetches its dataset, and browsers do not allow that for a page opened straight from disk. On your own computer, run `hugo server` in this folder and open a study page, for example http://localhost:1313/g1-map1/. Opened from disk, the page shows "No dataset loaded" and says why.
 
 Saved work lives in the browser tab. To start again from the original positions, open the page in a new tab.
 
@@ -168,5 +221,8 @@ Saved work lives in the browser tab. To start again from the original positions,
 - The results and log are downloaded by the participant; nothing is sent anywhere automatically.
 - A category value or column name containing an apostrophe (`Valle d'Aosta`) plots normally, but is best avoided.
 - A line break inside a cell splits the row in two when the CSV is loaded.
+- The participant code is asked for on each page; it is not carried from map 1 to map 2.
+- A few short messages are still in English only: **No sound**, **Sound could not be played**, the download confirmations in the Finish window, the loading banner and the browser's question when leaving the page.
+- Long instructions push the map down; on a small screen the participant has to scroll to see the bottom of it.
 
 Details are in `REVIEW-FINDINGS.md`.

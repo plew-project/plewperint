@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "locX": "x",
+  "locY": "y",
+  "mercator": false,
+  "calib": {
+    "mode": "edges",
+    "mercator": false,
+    "locX": "x",
+    "locY": "y",
+    "L": 0,
+    "R": 1500,
+    "T": 0,
+    "B": 960
+  },
+  "enc": {
+    "color": {
+      "col": "kind",
+      "type": "categorical",
+      "ramp": "viridis",
+      "catColors": {
+        "recording": "#e8590c",
+        "hum": "#1c7ed6"
+      }
+    },
+    "size": {
+      "col": "",
+      "type": "categorical",
+      "minPx": 4,
+      "maxPx": 16,
+      "catSizes": {}
+    },
+    "shape": {
+      "col": "kind",
+      "catShapes": {
+        "recording": "square",
+        "hum": "circle"
+      }
+    }
+  },
+  "filters": {
+    "kind": {
+      "recording": true
+    }
+  },
+  "speakerFilter": {
+    "multiOnly": false,
+    "selected": []
+  },
+  "display": {
+    "baseSize": "16",
+    "opacity": "1",
+    "stroke": true,
+    "zoomScale": false,
+    "ring": false,
+    "grat": false,
+    "jitter": false,
+    "drag": false,
+    "addPoint": false,
+    "mapLegend": false
+  },
+  "roleOverrides": {},
+  "columnVisibility": {
+    "ID": true,
+    "kind": true,
+    "x": true,
+    "y": true,
+    "desc::speaker": true,
+    "desc::sentence": true,
+    "desc::correct_picture": true,
+    "med::audio": true,
+    "lock::locked": true
+  },
+  "columnRecordOrder": [
+    "ID",
+    "kind",
+    "x",
+    "y",
+    "desc::speaker",
+    "desc::sentence",
+    "desc::correct_picture",
+    "med::audio",
+    "lock::locked"
+  ],
+  "activeBasemapId": null,
+  "labels": {
+    "title": "MOCK · g1-map1 (old-school data)",
+    "xAxis": "",
+    "yAxis": "",
+    "mode": "attached"
+  },
+  "instructions": "Please click on the orange square to listen to English sounds.\nThe blue lines and dots in the surrounding figures 1 to 8 show changes in voice pitch (intonation).\nPlease listen to the sounds, choose the figure with movements of voice pitch that best fits the sound, and drag-and-drop the orange squares to the figure.\nListen to all 8 sounds, and put one orange square on each figure.\nWhen you are finished, please press \"Finish\" at the top right corner of the screen.\n\n画面中央のオレンジ色の四角をクリックして、英語の音声を聞いてください。\n周囲の①～⑧の図にある青い線や点は、声の高さの変化（イントネーション）を表しています。\n音声を聞き、声の高さの上がり下がりが最もよく合う図を選び、オレンジ色の四角をその図の上にドラッグ＆ドロップしてください。\n8つの音声をすべて聞き、①～⑧のそれぞれにオレンジ色の四角を1つずつ入れてください。\n作業が終わったら、画面右上にある「終了」ボタンを押してください。",
+  "ui": {
+    "undo": "Undo\n一つ前の作業に戻す",
+    "finish": "Finish\n終了",
+    "finishTitle": "Finish / 終了",
+    "participantLabel": "Your participant code\nあなたの参加者ID",
+    "participantPlaceholder": "Crowdworks ID",
+    "downloadResults": "Download results (CSV)\n結果をダウンロードする (CSV)",
+    "downloadLog": "Download log\nlogをダウンロードする",
+    "finishText": "[[This is the end of part 1 of 2.]]\nPlease insert your Crowdworks ID in \"Your participant code\", click on \"Download results (CSV)\" and \"Download log\", and confirm that you have downloaded 2 files.\n[[Download these 2 files FIRST, before you go on to part 2. Keep them: you will attach them on Crowdworks at the end, together with the 2 files from part 2.]]\n\n[[これで2つのうち1つ目の作業が終了しました。]]\n「あなたの参加者ID」にCrowdworksのIDを入れた上で、「結果をダウンロードする (CSV)」、「logをダウンロードする」を押し、2つのファイルがダウンロードされたことを確認してください。\n[[2つ目の作業に進む前に、必ず先にこの2つのファイルをダウンロードしてください。ファイルは保存しておき、最後に2つ目の作業の2つのファイルと一緒にCrowdworksに添付してください。]]",
+    "pendingText": "[[The link to part 2 appears here after you have downloaded both files.\n2つのファイルをダウンロードすると、ここに2つ目の作業へのリンクが表示されます。]]",
+    "doneText": "[[Thank you. Now go on to part 2:\nありがとうございました。次に2つ目の作業に進んでください：]]\n{link}",
+    "nextLabel": "Part 2 / 2つ目の作業へ →",
+    "nextUrl": "../g1-map2/"
+  }
+}

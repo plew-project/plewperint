@@ -2,6 +2,28 @@
 
 All notable changes to **plew-map** in this repo. Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased] — plewperint: four study pages
+
+### Added
+- **Four study pages**, `/g1-map1/`, `/g1-map2/`, `/g2-map1/` and `/g2-map2/`, each with its own folder under `static/`. Group 1 does g1-map1 then g1-map2; group 2 does g2-map1 then g2-map2. g1-map1 and g2-map2 hold the same data and picture, and so do g1-map2 and g2-map1. For now they are copies of the mock boards (old-school for g1-map1 and g2-map2, new-wave for the other two); `STUDY-PAGES-TODO.md` lists what to replace when the real files arrive.
+- **Each page's CSV is named after the page** (`g1-map1.csv` …), so the downloaded files are too: `<code>-g1-map1-results.csv` and `<code>-g1-map1-log.json`.
+- **English and Japanese instructions** above the map on the study pages, several lines long. The instruction line now keeps line breaks (`\n` in the setup file).
+- **The page's wording comes from the setup file.** A new `ui` section sets the **Undo** and **Finish** labels, the Finish window's title and text, the code box's label and hint, and the two download buttons. On the study pages they are in English and Japanese: **Undo / 一つ前の作業に戻す**, **Finish / 終了**, **Your participant code / あなたの参加者ID**, **Download results (CSV) / 結果をダウンロードする (CSV)**, **Download log / logをダウンロードする**. Text written as `[[…]]` shows in red, to mark wording still to be reviewed.
+- **What comes after Finish.** The setup can add a message below the download buttons that changes once both files are downloaded. On the map-1 pages it is then a link to the group's map 2; on the map-2 pages, the completion keyword (not set yet: the page shows a red **[keyword]**). A later move hides it again until both files are downloaded again. The state survives a reload.
+- **Start page.** `/` now shows only the word "Plewperint": no tool, no dataset, no links.
+
+### Fixed
+- The mock boards' titles showed "MOCK �" instead of "MOCK ·": the setup files had been saved in a Windows encoding. Both files are fixed, and `tools/mock/make-mock-board.py` now writes UTF-8 (R14).
+
+### Developer tooling
+- `behaviour.js`: `SMOKE-page-*` loads every top-level page that names a dataset (study pages and mock boards); `PART-finish-gate` covers the `ui` wording and the download gate; `PART-study-pairs` checks that each pair holds the same data and that map 1 links to the right map 2.
+- `code-health.js`: `examples-consistent` also checks the study and mock pages, and that the start page names no dataset.
+- `links.js`: opens every study page, checks that each loads its dataset, and that the start page shows only "Plewperint" with no links.
+- New layout `layouts/_default/study-map.html` for the study pages.
+
+### Documentation
+- `README.md`, `README-plew-map.md` (new section "The page's wording"), `how-it-works.html` and `CODE-MAP.md` (sections 4, 5.8, 13, 14 and 16) updated. `REVIEW-FINDINGS.md` gains R8–R14: renaming the tool file, a plan for an instructions window, options for one results file, the readable keyword, English-only messages, the participant code on map 2, and the title encoding fix.
+
 ## [Unreleased] — plewperint: participant page
 
 The tool is now a page for study participants. The full editor stays in the original maplew repository.
