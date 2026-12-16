@@ -561,7 +561,7 @@ On the plot:
 | **Undo** (map header; hidden by CSS, `#participantUndoBtn { display:none }`) | `undo()` |
 | **Finish** (map header) | `openFinishPanel()` → `updateFinishGate()`; in the window: `onParticipantCodeInput()`, `downloadResultsCSV()`, `downloadSessionLog()`, `closeFinishPanel()`, and the next-page link when the setup gives one |
 
-Keyboard (the `keydown` listener under TOOLTIP & MODAL): `Esc` closes the record modal and the Finish window; `Ctrl/Cmd+Z` undo; `Ctrl/Cmd+Shift+Z` redo. Ignored while typing in a field, except `Esc`. The `B` shortcut for the sidebar is gone.
+Keyboard (the `keydown` listener under TOOLTIP & MODAL): `Esc` closes the record modal and the Finish window; `Ctrl/Cmd+Z` and `Ctrl/Cmd+Shift+Z` are commented out (no undo or redo for participants; uncomment the two lines to bring them back). Ignored while typing in a field, except `Esc`. The `B` shortcut for the sidebar is gone.
 
 ## 12. Things that bite
 
@@ -693,7 +693,7 @@ The documents were last checked against this exact version of the tool. The hash
 
 | File | Lines | Blob hash | Verified |
 |------|------:|-----------|----------|
-| `plew-map.html` | 4797 | `edef9b4bed26746aaddadf859a36138b4717d0cd` | 2026-12-16 |
+| `plew-map.html` | 4798 | `93b065400282c5e2e94fc02a2cfdad3d025c85c6` | 2026-12-16 |
 
 ## 16. The participant page
 
@@ -706,7 +706,7 @@ What this repository changed, in one place. Everything is under the PARTICIPANT 
 | Open the link | `layouts/_default/study-map.html` sets `PLEW_EXAMPLE` and `PLEW_SETUP` → `loadRemoteExample()` → `loadRemoteSetup()` → `restoreSession()` ([5.7](#57-an-example-page-loads-loadremoteexamplemanifesturl)) |
 | Click a point | `onPointClick()` → `playRowAudio()` |
 | Drag a point | `startPointDrag()`, refused when `rowLocked()`; on release `pushUndoAction()`, `logChange()`, `logSession('move')` |
-| Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z (the **Undo** button is hidden) | `undo()`, `redo()`, each ending in `logSession()` |
+| `undo()`, `redo()` (not reachable: **Undo** button hidden, Ctrl/Cmd+Z commented out) | `undo()`, `redo()`, each ending in `logSession()` |
 | **Finish** | `openFinishPanel()`; then `downloadResultsCSV()` and `downloadSessionLog()`; then, if the setup says so, the link to the next page or the completion keyword |
 | Zoom and pan, move or minimise the legend | Unchanged ([section 11](#11-the-interface-control-by-control)) |
 

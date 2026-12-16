@@ -4172,8 +4172,9 @@ document.addEventListener('keydown', e=>{
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
   if (e.key==='Escape'){ closeModal(); closeFinishPanel(); }
   if (typing) return;
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key==='z'){ e.preventDefault(); undo(); }
-  if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key==='z' || e.key==='Z')){ e.preventDefault(); redo(); }
+  // Undo and redo shortcuts turned off for participants (no Undo button either). Uncomment to bring them back.
+  // if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key==='z'){ e.preventDefault(); undo(); }
+  // if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key==='z' || e.key==='Z')){ e.preventDefault(); redo(); }
 });
 
 // ============================================================

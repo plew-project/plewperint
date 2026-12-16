@@ -301,22 +301,27 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
     const o = await p.evaluate(()=>({ note:[...document.querySelectorAll('.item-note')].map(n=>n.textContent).join('|'), playing:S.playingIndex, log:S.session.events.map(e=>e.type).join(',') }));
     return { ok:o.note === 'Sound could not be played' && o.playing === null && o.log === 'play,play-error', observed:o };
   });
-  await check('PART-drag-and-lock', 'an unlocked item drags, a locked one does not; Ctrl+Z restores and is logged', async (open)=>{
+  await check('PART-drag-and-lock', 'an unlocked item drags, a locked one does not; undo() restores and is logged', async (open)=>{
     const p = await open(); await partLoad(p);
     const lockedBefore = await xy(p, 2); await drag(p, 2, 80, 60); const lockedAfter = await xy(p, 2);
     const freeBefore = await xy(p, 0); await drag(p, 0, 80, 60); const freeAfter = await xy(p, 0);
     const btnAfterMove = await p.evaluate(()=>document.getElementById('participantUndoBtn').disabled);
-    await p.keyboard.press('Control+z'); await p.waitForTimeout(100);
+    await p.evaluate(()=>undo()); await p.waitForTimeout(100);
     const undone = await xy(p, 0);
     const o = await p.evaluate(()=>({ btn:document.getElementById('participantUndoBtn').disabled, log:S.session.events.map(e=>e.type + ':' + (e.item || '')).join(','),
       move:(()=>{ const m = S.session.events.find(e=>e.type === 'move'); return m && !!(m.from && m.to); })(), playing:S.playingIndex }));
     const ok = lockedBefore === lockedAfter && freeBefore !== freeAfter && !btnAfterMove && undone === freeBefore && o.btn && o.log === 'move:A,undo:A' && o.move && o.playing === null;
     return { ok, observed:{ locked:lockedBefore === lockedAfter, moved:freeBefore !== freeAfter, undoEnabled:!btnAfterMove, restored:undone === freeBefore, ...o } };
   });
-  await check('PART-no-undo-button', 'participants see no Undo button, only Finish', async (open)=>{
+  await check('PART-no-undo-button', 'participants see no Undo button, only Finish; Ctrl+Z and Ctrl+Shift+Z do nothing', async (open)=>{
     const p = await open(); await partLoad(p);
-    const o = await p.evaluate(()=>({ undoShown:getComputedStyle(document.getElementById('participantUndoBtn')).display !== 'none', finishShown:getComputedStyle(document.getElementById('finishBtn')).display !== 'none' }));
-    return { ok:!o.undoShown && o.finishShown, observed:o };
+    await drag(p, 0, 80, 60); const moved = await xy(p, 0);
+    await p.keyboard.press('Control+z'); await p.waitForTimeout(100); const afterZ = await xy(p, 0);
+    await p.keyboard.press('Control+Shift+Z'); await p.waitForTimeout(100); const afterShiftZ = await xy(p, 0);
+    const o = await p.evaluate(()=>({ undoShown:getComputedStyle(document.getElementById('participantUndoBtn')).display !== 'none', finishShown:getComputedStyle(document.getElementById('finishBtn')).display !== 'none',
+      log:S.session.events.map(e=>e.type + ':' + (e.item || '')).join(',') }));
+    o.keysIgnored = afterZ === moved && afterShiftZ === moved;
+    return { ok:!o.undoShown && o.finishShown && o.keysIgnored && o.log === 'move:A', observed:o };
   });
   await check('PART-study-dataset', 'the start-page dataset loads: 40 items, 5 locked, its own instruction line, legend for reading only', async (open)=>{
     const p = await open(STUDY_BOOT); await waitExample(p);
