@@ -167,7 +167,7 @@ td:first-child { color:var(--fg); }
         <h3>1 · Open the link</h3>
         <p>The participant opens their study page's web address, for example <code>/g1-map1/</code>. The page loads the dataset that its file in <code>content/</code> names, with its look already set. There is no sidebar, no drop zone and nothing to set up.</p>
         <div class="cols3">
-          <div><h4>The participant sees</h4><ul><li>The instructions above the map: one line, or several lines in several languages.</li><li>The items on the background, with a legend.</li><li><b>Undo</b> and <b>Finish</b> at the top right.</li></ul></div>
+          <div><h4>The participant sees</h4><ul><li>The instructions above the map: one line, or several lines in several languages.</li><li>The items on the background, with a legend.</li><li><b>Finish</b> at the top right. (The <b>Undo</b> button is hidden.)</li></ul></div>
           <div><h4>Maplew does</h4><ul><li>Fetches the table and the setup file that the page names.</li><li>Applies the setup: axes, calibration, colours, shapes, labels.</li><li>Restores earlier moves if this browser tab was reloaded.</li></ul></div>
           <div><h4>Good to know</h4><ul><li>The start page (<code>/</code>) shows only the word Plewperint, with no links. Each participant gets the address of their own page.</li><li>The page must be opened through its web address. Opened straight from a computer's disk, the browser does not let it read its dataset, and the page says so.</li><li>Scroll to zoom and drag the background to pan. Neither changes the data.</li></ul></div>
         </div>
@@ -187,7 +187,7 @@ td:first-child { color:var(--fg); }
         <h3>3 · Move</h3>
         <p>Items can be dragged to a new place, except the ones the researcher locked.</p>
         <div class="cols3">
-          <div><h4>The participant does</h4><ul><li><b>Drag</b> an item to move it.</li><li>Press <b>Undo</b> (or Ctrl+Z) to take back the last move.</li></ul></div>
+          <div><h4>The participant does</h4><ul><li><b>Drag</b> an item to move it.</li><li>There is no undo: no <b>Undo</b> button and no Ctrl+Z. To change a move, drag the item again.</li></ul></div>
           <div><h4>Maplew does</h4><ul><li>Turns the new screen position back into data values and writes them into the row.</li><li>Logs each move: where it came from and where it went.</li><li>Saves the work in the browser tab after every move.</li></ul></div>
           <div><h4>Good to know</h4><ul><li>A padlock marks a locked item. It cannot be dragged; only a change to the CSV unlocks it.</li><li>A reload keeps the moves, unless the researcher changed the page's data in the meantime: then the page starts fresh. Closing the tab ends the session, so participants should download first.</li><li>Dragging needs a mouse or trackpad for now; on a touch screen a tap plays the sound but items cannot be dragged.</li></ul></div>
         </div>
@@ -326,7 +326,7 @@ td:first-child { color:var(--fg); }
   <div class="node-detail" id="nodeDetail" aria-live="polite"></div>
 
   <h3>What triggers what</h3>
-  <p>Read a row as: this action calls this handler, which changes this part of the state, and then this much is redrawn. A participant reaches only these rows: zoom, drag the map, click an item, drag an item, <b>Finish</b> and <b>Undo</b>. The other handlers still run while the page loads (the dataset goes through <code>handleFiles</code>, the setup file through <code>applyVisualizationConfig</code>, which calls the encoding and display handlers) or are unreachable now that the sidebar is hidden.</p>
+  <p>Read a row as: this action calls this handler, which changes this part of the state, and then this much is redrawn. A participant reaches only these rows: zoom, drag the map, click an item, drag an item, <b>Finish</b>. Undo is not reachable: its button is hidden and its shortcut is turned off. The other handlers still run while the page loads (the dataset goes through <code>handleFiles</code>, the setup file through <code>applyVisualizationConfig</code>, which calls the encoding and display handlers) or are unreachable now that the sidebar is hidden.</p>
   <div class="table-scroll"><table>
     <thead><tr><th>Action</th><th>Handler</th><th>State it changes</th><th>Redraw</th></tr></thead>
     <tbody>
@@ -344,7 +344,7 @@ td:first-child { color:var(--fg); }
       <tr><td>Click an item</td><td><code>onPointClick</code> → <code>playRowAudio</code></td><td><code>playingIndex</code>; one log entry</td><td>None: <code>markPlaying</code> moves the ring</td></tr>
       <tr><td>Drag an item that is not locked</td><td><code>startPointDrag</code> (refused by <code>rowLocked</code>)</td><td>The row's X and Y while dragging; one undo entry and one log entry on release; the tab's saved copy</td><td>That element only while dragging; full on release</td></tr>
       <tr><td>Finish, then a download button</td><td><code>openFinishPanel</code>, <code>downloadResultsCSV</code>, <code>downloadSessionLog</code></td><td><code>session.downloads</code>; one log entry each</td><td>None</td></tr>
-      <tr><td><b>Undo</b> or Ctrl+Z, Ctrl+Shift+Z</td><td><code>undo</code>, <code>redo</code></td><td><code>data</code>, both stacks; then <code>classifyColumns</code>; one log entry</td><td>Full</td></tr>
+      <tr><td>Undo and redo (not reachable by a participant: button hidden, Ctrl+Z off)</td><td><code>undo</code>, <code>redo</code></td><td><code>data</code>, both stacks; then <code>classifyColumns</code>; one log entry</td><td>Full</td></tr>
       <tr><td>Change a column's role</td><td><code>setColumnRole</code></td><td><code>roleOverrides</code>; then <code>classifyColumns</code> and both sets of dropdowns</td><td>Full, three times</td></tr>
       <tr><td>Save to CSV, Export setup, Snapshot PNG</td><td><code>downloadCSV</code>, <code>downloadVisualizationConfig</code>, <code>downloadSnapshot</code></td><td>Read only</td><td>None</td></tr>
     </tbody>

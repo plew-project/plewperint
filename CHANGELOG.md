@@ -2,6 +2,15 @@
 
 All notable changes to **plew-map** in this repo. Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased] — plewperint: completion keywords, no Undo button
+
+### Changed
+- **Completion keywords set.** After both downloads, g1-map2 shows **plewperint** and g2-map2 shows **blueprint**, in place of the red `[keyword]`.
+- **No undo for participants.** The Undo button is hidden on every page by one CSS line in `plew-map.html` (it stays in the markup, which the label code still looks up), and the **Ctrl/Cmd+Z** and **Ctrl/Cmd+Shift+Z** shortcuts are commented out. To change a move, a participant drags the item again.
+
+### Developer tooling
+- `behaviour.js`: `PART-no-undo-button` checks the button is hidden and that Ctrl+Z and Ctrl+Shift+Z do nothing (fails on the previous version); `PART-drag-and-lock` calls `undo()` directly; `PART-study-pairs` checks the two keywords.
+
 ## [Unreleased] — plewperint: stale saved moves, hover hint
 
 ### Fixed

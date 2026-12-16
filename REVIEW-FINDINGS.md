@@ -351,7 +351,7 @@ Whichever is chosen, the "2 files" and "4 files" sentences on all four pages (ma
 
 ### R11. The completion keyword can be read from the page's files
 
-The keyword is in each map-2 setup file and in the page once it is loaded (hidden until both files are downloaded). Anyone who opens the browser's developer tools or the setup file's address can read it. A page with no server cannot hide it. It works as a light check that a participant reached the end; for proof, compare the participant's uploaded log (its `download` events and times) with the keyword. A keyword per group, or changed per batch, limits sharing. **Note.**
+The keyword is in each map-2 setup file and in the page once it is loaded (hidden until both files are downloaded). Anyone who opens the browser's developer tools or the setup file's address can read it. A page with no server cannot hide it. It works as a light check that a participant reached the end; for proof, compare the participant's uploaded log (its `download` events and times) with the keyword. A keyword per group, or changed per batch, limits sharing. The keywords are now one per group: **plewperint** (g1-map2) and **blueprint** (g2-map2). **Note.**
 
 ### R12. Some messages are English only
 

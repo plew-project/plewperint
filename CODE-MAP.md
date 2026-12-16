@@ -48,7 +48,7 @@ About 4,500 lines, in this order:
 | Part | What is in it |
 |------|---------------|
 | `<head>` | Title, one external script (`html2canvas` from cdnjs, used only for snapshots), and all CSS in one `<style>` block. |
-| `<body>` markup | The sidebar (`#sidebar`, hidden by CSS) with one `.section` per panel, the main area with the map header (instruction line, **Undo**, **Finish**) and the plot frame (`#plotFrame` → `#mapStage` → `#mapZoomWrap` → `#bgImage` + `#overlay`), the tooltip, the off-screen legend staging box, the record modal (`#modalOverlay`, no longer opened) and the Finish window (`#finishOverlay`). Controls are wired with inline `onclick=` / `onchange=` attributes. |
+| `<body>` markup | The sidebar (`#sidebar`, hidden by CSS) with one `.section` per panel, the main area with the map header (instruction line, **Undo** (hidden by CSS), **Finish**) and the plot frame (`#plotFrame` → `#mapStage` → `#mapZoomWrap` → `#bgImage` + `#overlay`), the tooltip, the off-screen legend staging box, the record modal (`#modalOverlay`, no longer opened) and the Finish window (`#finishOverlay`). Controls are wired with inline `onclick=` / `onchange=` attributes. |
 | `<script>` | Everything else. One classic script, not a module, so every function and top-level variable is a global. That is what lets inline handlers call them, and what lets the tests read `S` from outside. |
 
 ### Script section order
@@ -558,10 +558,10 @@ On the plot:
 | Sidebar toggle, section headers (hidden) | `toggleSidebar()`, `toggleSection()` (`readSectionCollapsePrefs()`, `writeSectionCollapsePrefs()`) |
 | Click a point | `onPointClick()` → `playRowAudio()` |
 | Drag a point (not locked) | `startPointDrag()` |
-| **Undo** (map header) | `undo()` |
+| **Undo** (map header; hidden by CSS, `#participantUndoBtn { display:none }`) | `undo()` |
 | **Finish** (map header) | `openFinishPanel()` → `updateFinishGate()`; in the window: `onParticipantCodeInput()`, `downloadResultsCSV()`, `downloadSessionLog()`, `closeFinishPanel()`, and the next-page link when the setup gives one |
 
-Keyboard (the `keydown` listener under TOOLTIP & MODAL): `Esc` closes the record modal and the Finish window; `Ctrl/Cmd+Z` undo; `Ctrl/Cmd+Shift+Z` redo. Ignored while typing in a field, except `Esc`. The `B` shortcut for the sidebar is gone.
+Keyboard (the `keydown` listener under TOOLTIP & MODAL): `Esc` closes the record modal and the Finish window; `Ctrl/Cmd+Z` and `Ctrl/Cmd+Shift+Z` are commented out (no undo or redo for participants; uncomment the two lines to bring them back). Ignored while typing in a field, except `Esc`. The `B` shortcut for the sidebar is gone.
 
 ## 12. Things that bite
 
@@ -693,7 +693,7 @@ The documents were last checked against this exact version of the tool. The hash
 
 | File | Lines | Blob hash | Verified |
 |------|------:|-----------|----------|
-| `plew-map.html` | 4795 | `706963008b139ea465b266fd8f252e01fe97262e` | 2026-12-16 |
+| `plew-map.html` | 4798 | `93b065400282c5e2e94fc02a2cfdad3d025c85c6` | 2026-12-16 |
 
 ## 16. The participant page
 
@@ -706,7 +706,7 @@ What this repository changed, in one place. Everything is under the PARTICIPANT 
 | Open the link | `layouts/_default/study-map.html` sets `PLEW_EXAMPLE` and `PLEW_SETUP` → `loadRemoteExample()` → `loadRemoteSetup()` → `restoreSession()` ([5.7](#57-an-example-page-loads-loadremoteexamplemanifesturl)) |
 | Click a point | `onPointClick()` → `playRowAudio()` |
 | Drag a point | `startPointDrag()`, refused when `rowLocked()`; on release `pushUndoAction()`, `logChange()`, `logSession('move')` |
-| **Undo**, Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z | `undo()`, `redo()`, each ending in `logSession()` |
+| `undo()`, `redo()` (not reachable: **Undo** button hidden, Ctrl/Cmd+Z commented out) | `undo()`, `redo()`, each ending in `logSession()` |
 | **Finish** | `openFinishPanel()`; then `downloadResultsCSV()` and `downloadSessionLog()`; then, if the setup says so, the link to the next page or the completion keyword |
 | Zoom and pan, move or minimise the legend | Unchanged ([section 11](#11-the-interface-control-by-control)) |
 
@@ -750,7 +750,7 @@ All participant-facing wording that a study needs to change comes from the setup
 
 | Key | Where it shows | Default |
 |-----|----------------|---------|
-| `undo`, `finish` | The two buttons above the map | `Undo`, `Finish` |
+| `undo`, `finish` | The two buttons above the map (Undo is hidden) | `Undo`, `Finish` |
 | `finishTitle`, `finishText` | Title and text at the top of the Finish window | `Finish`, "Download both files and send them…" |
 | `participantLabel`, `participantPlaceholder` | Label and empty-box hint of the code box | `Your participant code`, `for example P07` |
 | `downloadResults`, `downloadLog` | The two download buttons | `Download results (CSV)`, `Download log` |

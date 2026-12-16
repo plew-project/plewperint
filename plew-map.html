@@ -244,6 +244,8 @@ input[type=checkbox], input[type=radio] { accent-color:#4ecdc4; }
 .map-header { align-items:center; justify-content:space-between; flex-wrap:nowrap; }
 .participant-bar { display:flex; gap:6px; flex-shrink:0; }
 .participant-bar .btn { width:auto; padding:7px 14px; font-size:0.85rem; white-space:pre-line; }
+/* The Undo button is not offered to participants. Hidden rather than removed: updateUndoUI() and applyUiText() still find it. Ctrl/Cmd+Z still undoes. */
+#participantUndoBtn { display:none !important; }
 .item-note { position:absolute; z-index:6; pointer-events:none; background:#1a1f26; color:#ffd166; border:1px solid #ffd166; border-radius:6px; padding:3px 8px; font-size:0.78rem; white-space:nowrap; }
 #finishOverlay .modal { max-width:440px; }
 #finishOverlay .btn-row { display:flex; flex-direction:column; gap:8px; }
@@ -4170,8 +4172,9 @@ document.addEventListener('keydown', e=>{
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
   if (e.key==='Escape'){ closeModal(); closeFinishPanel(); }
   if (typing) return;
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key==='z'){ e.preventDefault(); undo(); }
-  if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key==='z' || e.key==='Z')){ e.preventDefault(); redo(); }
+  // Undo and redo shortcuts turned off for participants (no Undo button either). Uncomment to bring them back.
+  // if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key==='z'){ e.preventDefault(); undo(); }
+  // if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key==='z' || e.key==='Z')){ e.preventDefault(); redo(); }
 });
 
 // ============================================================
