@@ -165,6 +165,7 @@ Declared once under the STATE banner. Grouped here by purpose.
 | `S.compare` | `{ a, b }` row indices in the two comparison slots. No longer set by a click; stays empty |
 | `S.marked` | `Set` of marked row indices. No longer set; stays empty |
 | `S.playingIndex` | `_index` of the row whose sound is playing, or `null`. Set by `playRowAudio()`, cleared by `stopRowAudio()` |
+| `S.dataFingerprint` | `dataFingerprint()` of the headers and rows as loaded (FNV-1a hash, with the size in front, for example `8x8-1a2b3c4d`). Saved with the session; a save is restored only onto a table with the same fingerprint | `ingestCSV()` |
 | `S.session` | The participant log: `{ started, participant, events, lastChange, downloads:{ results, log } }`. Reset by `ingestCSV()`, written by `logSession()`, saved by `saveSession()`, put back by `restoreSession()` |
 | `S.editingRow`, `S.editingIsNew` | The row open in the editor, and whether it was just created |
 
@@ -234,7 +235,7 @@ A table without `loc::` headers is ignored when a table is already loaded (statu
 ingestCSV
 ├─ parseDataFile → parseCSV (detectDelimiter, splitLine) or parseJSON
 ├─ pull out the row whose first cell is CALIB_MARKER → S.pendingCalib
-├─ reset: originalData, undo/redo, changeLog, compare, marked, roleOverrides, columnVisibility, columnRecordOrder
+├─ reset: originalData (and S.dataFingerprint ← dataFingerprint), undo/redo, changeLog, compare, marked, roleOverrides, columnVisibility, columnRecordOrder
 ├─ classifyColumns
 ├─ guessLocColumns
 ├─ reset calibration: valid, affine, pts, placing; edges too unless they belong to a real image (section 7.3)
@@ -464,7 +465,7 @@ Not undoable: column role changes, legend overrides, filters, calibration, label
 
 One modal (`#modalOverlay`) shows three different things: the record (`openModal()`), the editor (`openRecordEditor()`) and the comparison (`renderCompareModal()`). `closeModal()` closes any of them and stops playback.
 
-- **Which fields show:** `modalTableKeys()` (order from `S.columnRecordOrder`, minus hidden columns and `excludeFromModal()`). The title comes from `modalTitle()`. The tooltip uses `excludeFromTooltip()` and shows the first five remaining fields.
+- **Which fields show:** `modalTableKeys()` (order from `S.columnRecordOrder`, minus hidden columns and `excludeFromModal()`). The title comes from `modalTitle()`. The tooltip uses `excludeFromTooltip()` and shows the first five remaining fields, then a small line with the media icons and, for stacked rows, "N records here" (no click instructions; the line is left out when empty).
 - **Clicks:** `onPointClick()` now always calls `playRowAudio()`; modifier keys do nothing. Slot display, still in the code: `updateCompareSlotBar()`, `getCompareSlotLabel()`, `clearCompareSlot()`, `clearCompareSlots()`, `recordMediaBlock()`.
 - **Media:** `getRowMedia()` collects every media column with a value; the type comes from the column name (`MEDIA_TYPE_HINTS`) or the file ending (`inferMediaTypeFromUrl()`). `resolveMediaUrl()` looks the file name up in `S.media`; `toYouTubeEmbed()` turns YouTube links into embeds. `mediaHTML()` builds the player, `switchMediaTab()` switches between several, `bindMediaPlaybackHints()` shows a hint when audio fails to play.
 - **Same speaker:** when a speaker column exists, the record lists that speaker's other rows and offers `focusSpeaker()`.
@@ -580,7 +581,7 @@ Keyboard (the `keydown` listener under TOOLTIP & MODAL): `Esc` closes the record
 14. **The sidebar is hidden, not removed.** `renderAll()`, `sizeFor()`, `displaySnapshot()` and others read its inputs (`#baseSize`, `#opacity`, the edge inputs, the encoding menus). Deleting its markup breaks the redraw. The setup file is how its values are set.
 15. **Two kinds of point listener.** A locked point has a `click` listener; any other point has only `mousedown` (`startPointDrag()`), which calls `onPointClick()` itself when the mouse did not move. Adding a `click` listener to draggable points would play the sound twice.
 16. **`markPlaying()` instead of `renderAll()` for the playing ring.** A sound can end during a drag; a full redraw then would replace the element being dragged. Points carry `data-row` for this.
-17. **Saved work is keyed by file name.** `restoreSession()` applies a save only if the row count and the X and Y columns match, and only by row position. A changed CSV with the same file name and the same number of rows would get the old moves, but only in a tab that was open before the change.
+17. **Saved work is keyed by file name, and checked by fingerprint.** `restoreSession()` applies a save only if its `data` fingerprint equals `S.dataFingerprint` (a hash of the table as loaded), the row count and the X and Y columns match, and then by row position. Any change to the CSV, even with the same file name and size, therefore drops the old save on the next reload (finding R6). A save written before the fingerprint existed has none and is never restored.
 
 ## 13. The files around the tool
 
@@ -673,7 +674,7 @@ Every function in `plew-map.html`, grouped by the banner it sits under, in sourc
 **PARTICIPANT SESSION**
 - locks: `lockColumn`, `rowLocked`, `lockGlyph`
 - playback: `rowAudioUrl`, `playRowAudio`, `stopRowAudio`, `markPlaying`, `showItemNote`
-- the log and the tab's saved copy: `logSession`, `sessionKey`, `saveSession`, `restoreSession`, `sessionNeedsDownload`
+- the log and the tab's saved copy: `logSession`, `dataFingerprint`, `sessionKey`, `saveSession`, `restoreSession`, `sessionNeedsDownload`
 - Finish: `uiText`, `renderUiText`, `applyUiText`, `finishDownloadsDone`, `updateFinishGate`, `openFinishPanel`, `closeFinishPanel`, `onParticipantCodeInput`, `participantFileBase`, `downloadResultsCSV`, `buildSessionLog`, `downloadSessionLog`
 
 **DEMO DATASETS** — `loadDemoALI`, `loadDemoTOEIC`, `mulberry32`, `showDatasetLoading`, `hideDatasetLoading`, `loadRemoteExample`, `loadRemoteSetup`
@@ -692,7 +693,7 @@ The documents were last checked against this exact version of the tool. The hash
 
 | File | Lines | Blob hash | Verified |
 |------|------:|-----------|----------|
-| `plew-map.html` | 4784 | `a40e897ef0f3ffc9656cc33e5bfc94ff8d755365` | 2026-12-16 |
+| `plew-map.html` | 4795 | `706963008b139ea465b266fd8f252e01fe97262e` | 2026-12-16 |
 
 ## 16. The participant page
 
@@ -733,8 +734,8 @@ Failure arrives either as the player's `error` event or as a rejected promise fr
 `S.session` = `{ started, participant, events, lastChange, downloads:{ results, log } }`, reset by `ingestCSV()`.
 
 - `logSession(type, row, extra)` appends `{ time, type, row, item, …extra }` (`row` counts from 1; `item` is `modalTitle(row)`), sets `lastChange` for `move`, `undo` and `redo`, then `saveSession()`.
-- `saveSession()` writes to `sessionStorage` under `sessionKey()` (`SESSION_KEY_PREFIX` + `S.datasetName`): the row count, X and Y column names, the rows whose X or Y differ from `S.originalData` as `[index, x, y]`, and `S.session`. Storage errors are swallowed.
-- `restoreSession()` runs once after the dataset and setup load. It applies the save only if the row count and the X and Y columns match, then calls `classifyColumns()` and `renderAll()`, refills the code box, and logs `reload`.
+- `saveSession()` writes to `sessionStorage` under `sessionKey()` (`SESSION_KEY_PREFIX` + `S.datasetName`): the row count, the table's fingerprint (`data`, from `S.dataFingerprint`), X and Y column names, the rows whose X or Y differ from `S.originalData` as `[index, x, y]`, and `S.session`. Storage errors are swallowed.
+- `restoreSession()` runs once after the dataset and setup load. It applies the save only if the fingerprint, the row count and the X and Y columns match, then calls `classifyColumns()` and `renderAll()`, refills the code box, and logs `reload`.
 - `sessionNeedsDownload()`: there is a `lastChange` and not both downloads happened after it. The `beforeunload` listener asks only then.
 
 `sessionStorage` lasts as long as the tab: a reload keeps the work, a new tab starts fresh.
