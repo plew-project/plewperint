@@ -383,22 +383,43 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
     return { ok, observed:o };
   });
   // The four study pages: map 1 points to its group's map 2, map 2 ends the study; the pairs share their data.
-  await check('PART-study-pairs', 'g1-map1 = g2-map2 and g1-map2 = g2-map1 in data; each page has its own file names, bilingual text and the right Finish type', async (open)=>{
-    const same = (a, b)=>{ const fa = fs.readdirSync(path.join(ROOT, 'static', a)), fb = fs.readdirSync(path.join(ROOT, 'static', b));
-      const strip = (f, g)=>f.replace(g, 'G');
-      return fa.length === fb.length && fa.every(f=>{ if (/^plew-setup-|manifest\.json|calib\.txt$/.test(f)) return true;
-        const g = fb.find(x=>strip(x, b) === strip(f, a)); return g && fs.readFileSync(path.join(ROOT, 'static', a, f)).equals(fs.readFileSync(path.join(ROOT, 'static', b, g))); }); };
-    const pairs = same('g1-map1', 'g2-map2') && same('g1-map2', 'g2-map1');
+  // The four study pages: map 1 of both groups uses sentence set A, map 2 set B (same order of figures and squares
+  // within a set); group 1 sees old-school then new-wave, group 2 the reverse. <page>-layout.csv says where each
+  // figure is, for scoring, and must agree with the page's CSV.
+  await check('PART-study-pairs', 'map 1s share set A and map 2s set B (same items, order and sounds); styles alternate; CSV, layout file and board agree; map 1 links to its map 2', async (open)=>{
+    const readCsv = (f)=>{ const [h, ...rows] = fs.readFileSync(path.join(ROOT, 'static', f), 'utf8').trim().split('\n').map(l=>l.split(','));
+      return rows.map(r=>Object.fromEntries(h.map((k, i)=>[k, r[i]]))); };
+    const recs = (pg)=>readCsv(`${pg}/${pg}.csv`).filter(r=>r.kind === 'recording');
+    const key = (pg)=>recs(pg).map(r=>[r.ID, r.x, r.y, r['desc::stimulus'], r['desc::correct_figure'], r['med::audio']].join(':')).join(' ');
+    const sameSound = (a, b)=>recs(a).every(r=>fs.readFileSync(path.join(ROOT, 'static', a, r['med::audio'])).equals(fs.readFileSync(path.join(ROOT, 'static', b, r['med::audio']))));
+    const sets = { A:key('g1-map1') === key('g2-map1') && sameSound('g1-map1', 'g2-map1'), B:key('g1-map2') === key('g2-map2') && sameSound('g1-map2', 'g2-map2'),
+      differ:key('g1-map1') !== key('g1-map2') };
+    const files = {};
+    for (const pg of ['g1-map1', 'g1-map2', 'g2-map1', 'g2-map2']){
+      const items = readCsv(`${pg}/${pg}.csv`), layout = readCsv(`${pg}/${pg}-layout.csv`);
+      const fig = (n)=>layout.find(l=>l.figure === String(n)), inside = (r, l)=>l && +r.x >= +l.x0 && +r.x < +l.x1 && +r.y >= +l.y0 && +r.y < +l.y1;
+      files[pg] = { squares:items.filter(r=>r.kind === 'recording').length, hums:items.filter(r=>r.kind === 'hum' && r['lock::locked'] === 'TRUE').length,
+        figures:new Set(layout.filter(l=>+l.figure > 0).map(l=>l.stimulus)).size,
+        keyMatches:items.every(r=>fig(r['desc::correct_figure']) && fig(r['desc::correct_figure']).stimulus === r['desc::stimulus']),
+        squaresInStart:items.filter(r=>r.kind === 'recording').every(r=>inside(r, fig(0))),
+        humsOnFigure:items.filter(r=>r.kind === 'hum').every(r=>inside(r, fig(r['desc::correct_figure']))),
+        noLetterOnOwnNumber:items.filter(r=>r.kind === 'recording').every(r=>'ABCDEFGH'.indexOf(r.ID) + 1 !== +r['desc::correct_figure']) };
+    }
     const out = {};
     for (const pg of ['g1-map1', 'g1-map2', 'g2-map1', 'g2-map2']){
       const p = await open(`window.PLEW_HUGO=true;window.PLEW_EXAMPLE='static/${pg}/manifest.json';window.PLEW_SETUP='static/${pg}/plew-setup-${pg}.json';`); await waitExample(p);
-      out[pg] = await p.evaluate(()=>({ ds:S.datasetName, squares:document.querySelectorAll('#overlay .pt-shape.draggable').length,
-        lines:document.getElementById('instructionLine').textContent.split('\n').length, ja:/終了/.test(document.getElementById('instructionLine').textContent),
+      out[pg] = await p.evaluate(()=>({ ds:S.datasetName, size:S.imgW + 'x' + S.imgH, squares:document.querySelectorAll('#overlay .pt-shape.draggable').length,
+        locked:document.querySelectorAll('#overlay .pt-shape.locked').length, media:Object.keys(S.media).length, title:S.labels.title,
+        lines:document.getElementById('instructionLine').textContent.split('\n').length, gray:/gray lines/.test(document.getElementById('instructionLine').textContent),
         finish:document.getElementById('finishBtn').textContent, next:S.ui.nextUrl || null, keyword:'keyword' in S.ui }));
     }
-    const ok = pairs && ['g1-map1', 'g1-map2', 'g2-map1', 'g2-map2'].every(pg=>{ const o = out[pg]; return o.ds === pg + '.csv' && o.squares === 8 && o.lines >= 11 && o.ja && o.finish === 'Finish\n終了'; })
+    const style = { 'g1-map1':'old', 'g1-map2':'new', 'g2-map1':'new', 'g2-map2':'old' };
+    const ok = sets.A && sets.B && sets.differ && Object.entries(files).every(([pg, f])=>f.squares === 8 && f.hums === (style[pg] === 'new' ? 8 : 0) && f.figures === 8
+        && f.keyMatches && f.squaresInStart && f.humsOnFigure && f.noLetterOnOwnNumber)
+      && Object.entries(out).every(([pg, o])=>o.ds === pg + '.csv' && o.size === '2400x1670' && o.squares === 8 && o.locked === (style[pg] === 'new' ? 8 : 0)
+        && o.media === o.squares + o.locked && o.title === '' && o.lines >= 11 && o.gray === (style[pg] === 'new') && o.finish === 'Finish\n終了')
       && out['g1-map1'].next === '../g1-map2/' && out['g2-map1'].next === '../g2-map2/' && out['g1-map2'].keyword && out['g2-map2'].keyword && !out['g1-map2'].next && !out['g2-map2'].next;
-    return { ok, observed:{ pairs, ...out } };
+    return { ok, observed:{ sets, files, pages:out } };
   });
   await check('PART-load-failure-message', 'a dataset that cannot be loaded says so on the page itself, not only in the hidden sidebar', async (open)=>{
     const p = await open(`window.PLEW_HUGO=true;window.PLEW_EXAMPLE='/__fixture/missing/manifest.json';`);

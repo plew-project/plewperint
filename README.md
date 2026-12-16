@@ -92,7 +92,7 @@ Known slow spots, bugs and planned work are in [`REVIEW-FINDINGS.md`](REVIEW-FIN
 
 ## Changing the dataset
 
-Each study page has its own folder: `static/g1-map1/` to `static/g2-map2/`, each with `<page>.csv`, `<page>-board.png` and its `.calib.txt`, the sounds, `manifest.json` and `plew-setup-<page>.json`. The page's file in `content/` (`content/g1-map1.md` …) names the manifest and the setup file. For now they hold copies of the mock boards: g1-map1 and g2-map2 the old-school mock, g1-map2 and g2-map1 the new-wave mock. **`STUDY-PAGES-TODO.md` lists everything to replace when the real recordings and pictures arrive.**
+Each study page has its own folder: `static/g1-map1/` to `static/g2-map2/`, each with `<page>.csv`, `<page>-board.png` and its `.calib.txt`, the sounds, `manifest.json` and `plew-setup-<page>.json`. The page's file in `content/` (`content/g1-map1.md` …) names the manifest and the setup file. Map 1 of both groups uses sentence set A, map 2 set B; group 1 sees the old-school figures first, group 2 the new-wave ones. The boards are built from the uploaded figures by `tools/study/make-study-boards.py`. **`STUDY-LAYOUT.md`** explains the files and how to score the results; **`STUDY-PAGES-TODO.md`** lists what was left for later.
 
 The setup file also holds the page's wording: the instructions (English and Japanese), the button labels and the text of the **Finish** window, including the link from map 1 to map 2 and the completion keyword at the end of map 2. See [The page's wording](README-plew-map.md#the-pages-wording) in the user guide.
 

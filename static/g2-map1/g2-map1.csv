@@ -1,17 +1,17 @@
-ID,kind,x,y,desc::speaker,desc::sentence,desc::correct_picture,med::audio,lock::locked
-A,recording,592,445,S2,T3,4,rec-A.wav,
-B,recording,697,445,S3,T1,6,rec-B.wav,
-C,recording,802,445,S2,T2,3,rec-C.wav,
-D,recording,907,445,S1,T3,2,rec-D.wav,
-E,recording,592,550,S4,T1,8,rec-E.wav,
-F,recording,697,550,S3,D1,5,rec-F.wav,
-G,recording,802,550,S4,D1,7,rec-G.wav,
-H,recording,907,550,S1,T2,1,rec-H.wav,
-hum 1,hum,1460,680,S1,T2,1,hum-1.wav,TRUE
-hum 2,hum,1460,360,S1,T3,2,hum-2.wav,TRUE
-hum 3,hum,1460,40,S2,T2,3,hum-3.wav,TRUE
-hum 4,hum,460,680,S2,T3,4,hum-4.wav,TRUE
-hum 5,hum,960,40,S3,D1,5,hum-5.wav,TRUE
-hum 6,hum,460,40,S3,T1,6,hum-6.wav,TRUE
-hum 7,hum,460,360,S4,D1,7,hum-7.wav,TRUE
-hum 8,hum,960,680,S4,T1,8,hum-8.wav,TRUE
+ID,kind,x,y,desc::stimulus,desc::correct_figure,med::audio,lock::locked
+A,recording,948,870,Ta5,8,Ta5.wav,
+B,recording,1116,870,Ta1,4,Ta1.wav,
+C,recording,1284,870,Ta4,2,Ta4.wav,
+D,recording,1452,870,Ta2,7,Ta2.wav,
+E,recording,948,1030,Ta6,3,Ta6.wav,
+F,recording,1116,1030,Du5,5,Du5.wav,
+G,recording,1284,1030,Ta8,6,Ta8.wav,
+H,recording,1452,1030,Ta7,1,Ta7.wav,
+hum 1,hum,750,159,Ta7,1,Ta7_hum.wav,TRUE
+hum 2,hum,1550,159,Ta4,2,Ta4_hum.wav,TRUE
+hum 3,hum,2350,159,Ta6,3,Ta6_hum.wav,TRUE
+hum 4,hum,2350,679,Ta1,4,Ta1_hum.wav,TRUE
+hum 5,hum,2350,1199,Du5,5,Du5_hum.wav,TRUE
+hum 6,hum,1550,1199,Ta8,6,Ta8_hum.wav,TRUE
+hum 7,hum,750,1199,Ta2,7,Ta2_hum.wav,TRUE
+hum 8,hum,750,679,Ta5,8,Ta5_hum.wav,TRUE

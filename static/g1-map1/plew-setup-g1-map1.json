@@ -9,9 +9,9 @@
     "locX": "x",
     "locY": "y",
     "L": 0,
-    "R": 1500,
+    "R": 2400,
     "T": 0,
-    "B": 960
+    "B": 1670
   },
   "enc": {
     "color": {
@@ -65,9 +65,8 @@
     "kind": true,
     "x": true,
     "y": true,
-    "desc::speaker": true,
-    "desc::sentence": true,
-    "desc::correct_picture": true,
+    "desc::stimulus": true,
+    "desc::correct_figure": true,
     "med::audio": true,
     "lock::locked": true
   },
@@ -76,15 +75,14 @@
     "kind",
     "x",
     "y",
-    "desc::speaker",
-    "desc::sentence",
-    "desc::correct_picture",
+    "desc::stimulus",
+    "desc::correct_figure",
     "med::audio",
     "lock::locked"
   ],
   "activeBasemapId": null,
   "labels": {
-    "title": "MOCK · g1-map1 (old-school data)",
+    "title": "",
     "xAxis": "",
     "yAxis": "",
     "mode": "attached"
