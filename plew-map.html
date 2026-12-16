@@ -677,14 +677,13 @@ input[type=checkbox], input[type=radio] { accent-color:#4ecdc4; }
       <h3 id="finishTitle">Finish</h3>
       <div class="modal-head-actions"><button class="modal-close" onclick="closeFinishPanel()">×</button></div>
     </div>
-    <p class="hint finish-text" id="finishText">Download both files and send them to the researcher. You can close this window and keep working; download again when you are done.</p>
+    <p class="hint finish-text" id="finishText">Download the results file and send it to the researcher. You can close this window and keep working; download again when you are done.</p>
     <div class="field">
       <label for="participantCode" id="participantCodeLabel">Your participant code</label>
       <input type="text" id="participantCode" autocomplete="off" placeholder="for example P07" oninput="onParticipantCodeInput()">
     </div>
     <div class="btn-row">
-      <button type="button" class="btn primary" id="downloadResultsBtn" onclick="downloadResultsCSV()">Download results (CSV)</button>
-      <button type="button" class="btn primary" id="downloadLogBtn" onclick="downloadSessionLog()">Download log</button>
+      <button type="button" class="btn primary" id="downloadResultsBtn" onclick="downloadResultsFile()">Download results</button>
     </div>
     <div class="status" id="finishStatus"></div>
     <p class="finish-text" id="finishPending" style="display:none;"></p>
@@ -744,9 +743,9 @@ const MEDIA_TYPE_HINTS = { audio:'audio',sound:'audio',track:'audio', image:'ima
 // Participant-page wording. The setup file's "ui" object overrides any of these (see applyUiText()).
 const DEFAULT_UI = {
   undo:'Undo', finish:'Finish', finishTitle:'Finish',
-  finishText:'Download both files and send them to the researcher. You can close this window and keep working; download again when you are done.',
+  finishText:'Download the results file and send it to the researcher. You can close this window and keep working; download again when you are done.',
   participantLabel:'Your participant code', participantPlaceholder:'for example P07',
-  downloadResults:'Download results (CSV)', downloadLog:'Download log',
+  downloadResults:'Download results',
   pendingText:'', doneText:'', nextUrl:'', nextLabel:'', keyword:''
 };
 const DEFAULT_INSTRUCTIONS = "Click an item to hear it. Drag items to where you think they belong. Press Finish when you're done.";
@@ -4517,7 +4516,7 @@ function restoreSession(){
 }
 function sessionNeedsDownload(){
   const s = S.session, d = s.downloads || {};
-  return !!s.lastChange && !(d.results >= s.lastChange && d.log >= s.lastChange);
+  return !!s.lastChange && !(d.results >= s.lastChange);
 }
 function uiText(key){
   const v = S.ui[key];
@@ -4555,15 +4554,14 @@ function applyUiText(){
   renderUiText(document.getElementById('participantCodeLabel'), uiText('participantLabel'));
   document.getElementById('participantCode').placeholder = uiText('participantPlaceholder');
   renderUiText(document.getElementById('downloadResultsBtn'), uiText('downloadResults'));
-  renderUiText(document.getElementById('downloadLogBtn'), uiText('downloadLog'));
   renderUiText(document.getElementById('finishPending'), uiText('pendingText'));
   renderUiText(document.getElementById('finishDone'), uiText('doneText'));
   updateFinishGate();
 }
-// Both files downloaded, and neither out of date: the "done" text (next link or keyword) is shown instead of the "pending" one.
+// The results file downloaded after the last change: the "done" text (next link or keyword) is shown instead of the "pending" one.
 function finishDownloadsDone(){
   const d = S.session.downloads || {};
-  return !!(d.results && d.log) && !sessionNeedsDownload();
+  return !!d.results && !sessionNeedsDownload();
 }
 function updateFinishGate(){
   const done = finishDownloadsDone();
@@ -4587,13 +4585,28 @@ function participantFileBase(){
   const code = (S.session.participant || '').replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 40);
   return (code ? code + '-' : '') + exportBaseName();
 }
-function downloadResultsCSV(){
+// What the results CSV holds, as JSON: the headers (with their prefixes), one object per row with the final
+// positions, and the calibration (null when there is none, where the CSV would have no calibration row).
+function buildResultsTable(){
+  const headers = S.headers.map(displayRolePrefix);
+  return {
+    headers,
+    rows: S.data.map(row=>Object.fromEntries(S.headers.map((h, i)=>[headers[i], String(row[h] ?? '')]))),
+    calib: S.calib.valid ? buildCalibPayload() : null
+  };
+}
+function buildResultsFile(){
+  return { version: 2, results: buildResultsTable(), log: buildSessionLog() };
+}
+// The participant's one file: the final table and the log. The download is logged first, so the file records its own download.
+function downloadResultsFile(){
   if (!S.data.length) return;
   logSession('download', null, { file:'results' });
   S.session.downloads.results = new Date().toISOString();
   saveSession();
-  triggerDownload('data:text/csv;charset=utf-8,' + encodeURIComponent(generateCSV()), participantFileBase() + '-results.csv');
-  setStatus('finishStatus', 'ok', 'Results downloaded.' + (sessionNeedsDownload() ? ' Now download the log as well.' : ''));
+  triggerDownload('data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(buildResultsFile(), null, 2)),
+                  participantFileBase() + '-results.json');
+  setStatus('finishStatus', 'ok', 'Results downloaded.');
   updateFinishGate();
 }
 function buildSessionLog(){
@@ -4607,17 +4620,6 @@ function buildSessionLog(){
     events: S.session.events
   };
 }
-function downloadSessionLog(){
-  if (!S.data.length) return;
-  logSession('download', null, { file:'log' });
-  S.session.downloads.log = new Date().toISOString();
-  saveSession();
-  triggerDownload('data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(buildSessionLog(), null, 2)),
-                  participantFileBase() + '-log.json');
-  setStatus('finishStatus', 'ok', 'Log downloaded.' + (sessionNeedsDownload() ? ' Now download the results as well.' : ''));
-  updateFinishGate();
-}
-
 // ============================================================
 // DEMO DATASETS
 // ============================================================

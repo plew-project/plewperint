@@ -2,6 +2,21 @@
 
 All notable changes to **plew-map** in this repo. Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased] — plewperint: one results file per page
+
+### Changed
+- **One download instead of two (R10, option A).** The **Finish** window has one button, **Download results**, which saves `<code>-<page>-results.json`: the final table (`headers`, `rows`, `calib`) and the session log in one JSON file. The **Download log** button is gone. The link to map 2, the completion keyword and the warning before leaving the page now wait for this one download. A setup file's `downloadLog` entry is ignored.
+- **The setup files' wording is unchanged** and still speaks of a CSV, a log, "2 files", "4 files" and "both files"; it is listed for its owners in `STUDY-PAGES-TODO.md`.
+
+### Added
+- `tools/study/results-to-csv.py`: turns each `…-results.json` back into the results CSV (exactly what the page wrote before, calibration row included, so it opens in the full Maplew editor) and the log.
+
+### Developer tooling
+- `behaviour.js`: `PART-finish-downloads` checks the one button and the JSON file's parts; `PART-finish-gate` checks the gate opens after the one download. Both fail on the previous version.
+
+### Documentation
+- `README-plew-map.md` ("What the file holds", "Reading the results"), `STUDY-LAYOUT.md` (scoring reads the JSON), `CODE-MAP.md`, `how-it-works.html`, R7, R10 and R12 in `REVIEW-FINDINGS.md`.
+
 ## [Unreleased] — plewperint: completion keywords, no Undo button
 
 ### Changed

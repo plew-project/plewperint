@@ -32,12 +32,12 @@ For a picture of how the pieces fit together, see the [How it works](how-it-work
 | [R4](#r4-unreachable-editor-code) | The record window, transcript viewer, sidebar and demos are unreachable but still in `plew-map.html` | Clean-up | A larger file to read and maintain | Large |
 | [R5](#r5-points-under-the-zoom-bar-or-legend-cannot-be-clicked) | Points under the zoom controls or the on-map legend cannot be clicked | Bug | A participant must zoom, pan or move the legend first | Small |
 | [R6](#r6-saved-work-is-matched-by-file-name-and-row-count) | Saved work in a tab is matched to the table by file name and row count only | Bug | **Fixed.** Was: moves made on the mock g1-map1 came back on the real one after a reload | Small |
-| [R7](#r7-results-are-sent-by-hand) | Results reach the researcher only by the participant sending two files | Planned | Depends on participants; email delivery is planned | Medium |
+| [R7](#r7-results-are-sent-by-hand) | Results reach the researcher only by the participant sending their files | Planned | Depends on participants; email delivery is planned | Medium |
 | [R8](#r8-the-tool-file-is-still-called-plew-maphtml) | The tool file could be renamed `plewperint.html` | Possible | Name only; 55 mentions in 15 files | Small |
 | [R9](#r9-long-instructions-push-the-map-down) | The study pages' long instructions push the map below the fold | Planned | Participants scroll to see the bottom row; a plan for an instructions window is written | Small |
-| [R10](#r10-two-files-per-page-four-per-participant) | Two files per page, four per participant | Planned | Options for one file listed; one JSON file recommended | Small to medium |
+| [R10](#r10-two-files-per-page-four-per-participant) | Two files per page, four per participant | Planned | **Fixed** (one JSON file per page); the setup files' wording still says 2 or 4 files | Small to medium |
 | [R11](#r11-the-completion-keyword-can-be-read-from-the-pages-files) | The completion keyword can be read from the page's files | Note | A light check, not proof | — |
-| [R12](#r12-some-messages-are-english-only) | A few short messages are English only | Open | No sound, play error, download confirmations, loading messages | Small |
+| [R12](#r12-some-messages-are-english-only) | A few short messages are English only | Open | No sound, play error, download confirmation, loading messages | Small |
 | [R13](#r13-the-participant-code-is-typed-on-each-page) | The participant code is typed again on map 2 | Note | One more step for the participant | Small |
 | [R14](#r14-mock-boards-titles-showed-a-broken-character) | The mock boards' titles showed "MOCK �" | Bug | **Fixed** | Small |
 | [R15](#r15-the-hover-hint-lists-editor-clicks) | The hover summary still said "Click to view · Shift+click edit …" | Bug | **Fixed** | Small |
@@ -313,7 +313,7 @@ The zoom controls sit over the top-right corner of the map and the on-map legend
 
 ### R7. Results are sent by hand
 
-The participant downloads the results CSV and the log and sends them. Planned: send both to an email address (or another collection point) from the **Finish** window. That needs a server or a form service, and decisions about consent and storage, so it was left out of this change. `buildSessionLog()` and `generateCSV()` already produce the two payloads. **Planned.**
+The participant downloads the results file (final table and log in one JSON file, see R10) and sends it. Planned: send it to an email address (or another collection point) from the **Finish** window. That needs a server or a form service, and decisions about consent and storage, so it was left out of this change. `buildResultsFile()` already produces the payload. **Planned.**
 
 ## Study pages (g1-map1 … g2-map2)
 
@@ -347,15 +347,17 @@ Each page gives a results CSV and a JSON log, so a participant sends four files.
 | C. A ZIP of both files | Today's two files, unchanged | `zipfile.ZipFile(f).read("…-results.csv")` | Needs a small hand-written ZIP writer (no new library is allowed in the tool, about 50 lines); some participants may not know what to do with a ZIP, or may unpack it and send the parts. |
 | D. One file per participant | Map 1's and map 2's results and logs, in one file (A's format, two entries) | As A, one level deeper | Map 2 reads map 1's work from the tab's saved copy (`sessionStorage`), which works only if the link is followed in the same tab. Map 1 must still offer its own download as a fall-back, so this sits on top of A. |
 
-Whichever is chosen, the "2 files" and "4 files" sentences on all four pages (marked in red on map 2) must change with it. **Planned, not decided.**
+Whichever is chosen, the "2 files" and "4 files" sentences on all four pages (marked in red on map 2) must change with it.
+
+**Fixed, December 2026, with option A.** **Finish** now has one button, **Download results**, which saves `<code>-<page>-results.json`: `{ "version": 2, "results": { headers, rows, calib }, "log": { … } }` (`downloadResultsFile()`, `buildResultsFile()`, `buildResultsTable()`; the log is unchanged). The link to map 2 and the keyword wait for that one download. `tools/study/results-to-csv.py` turns each file back into the results CSV (byte for byte what the page wrote before, calibration row included, so it opens in the full Maplew editor) and the log. Check: `PART-finish-downloads`, `PART-finish-gate`. **Still open:** the four setup files' wording was left for its owners and still says "Download results (CSV)", "Download log", "2 files", "4 files" and "both files"; their `downloadLog` key is now ignored. See `STUDY-PAGES-TODO.md`.
 
 ### R11. The completion keyword can be read from the page's files
 
-The keyword is in each map-2 setup file and in the page once it is loaded (hidden until both files are downloaded). Anyone who opens the browser's developer tools or the setup file's address can read it. A page with no server cannot hide it. It works as a light check that a participant reached the end; for proof, compare the participant's uploaded log (its `download` events and times) with the keyword. A keyword per group, or changed per batch, limits sharing. The keywords are now one per group: **plewperint** (g1-map2) and **blueprint** (g2-map2). **Note.**
+The keyword is in each map-2 setup file and in the page once it is loaded (hidden until the results file is downloaded). Anyone who opens the browser's developer tools or the setup file's address can read it. A page with no server cannot hide it. It works as a light check that a participant reached the end; for proof, compare the participant's uploaded log (its `download` events and times) with the keyword. A keyword per group, or changed per batch, limits sharing. The keywords are now one per group: **plewperint** (g1-map2) and **blueprint** (g2-map2). **Note.**
 
 ### R12. Some messages are English only
 
-The setup file's `ui` covers the buttons and the Finish window's text, but not: **No sound**, **Sound could not be played**, the download confirmations in the Finish window ("Results downloaded. Now download the log as well." and the like), the loading banner, "Could not load the dataset…", and the browser's own question when leaving the page (that one cannot be changed by any page). Adding them would mean more `ui` keys read where those messages are made (`showItemNote()` callers, `downloadResultsCSV()`, `downloadSessionLog()`, `showDatasetLoading()`). **Open.**
+The setup file's `ui` covers the buttons and the Finish window's text, but not: **No sound**, **Sound could not be played**, the download confirmation in the Finish window ("Results downloaded."), the loading banner, "Could not load the dataset…", and the browser's own question when leaving the page (that one cannot be changed by any page). Adding them would mean more `ui` keys read where those messages are made (`showItemNote()` callers, `downloadResultsFile()`, `showDatasetLoading()`). **Open.**
 
 ### R13. The participant code is typed on each page
 

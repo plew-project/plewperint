@@ -1,6 +1,6 @@
 # Study pages: data layout and how to score the results
 
-For whoever processes the participants' files. Everything here can be read with plain Python (the `csv` module) or any spreadsheet; no special tools are needed.
+For whoever processes the participants' files. Everything here can be read with plain Python (the `csv` and `json` modules), or with a spreadsheet after `tools/study/results-to-csv.py`; no special tools are needed.
 
 ## The design
 
@@ -44,7 +44,7 @@ Each page shows one picture, `static/<page>/<page>-board.png`, **2400 × 1670 pi
 |---|---|
 | `ID` | `A`–`H` for the orange squares, `hum 1`–`hum 8` for the hum circles. This is what participants see when they hover. |
 | `kind` | `recording` (orange square, movable) or `hum` (blue circle, locked) |
-| `x`, `y` | Position on the board. In the page's own CSV: the starting position. In a participant's results CSV: where they left it. |
+| `x`, `y` | Position on the board. In the page's own CSV: the starting position. In a participant's results: where they left it. |
 | `desc::stimulus` | The stimulus: `Ta1`, `Du5`, … |
 | `desc::correct_figure` | The figure (1–8) that shows this stimulus: the right answer |
 | `med::audio` | The sound file |
@@ -66,16 +66,18 @@ One row per figure, plus a row with `figure` = `0` for the start area (the middl
 
 ## What a participant sends
 
-From each page: `<code>-<page>-results.csv` (the page's CSV with the final positions, plus one last row whose `ID` is `__PLEWMAP_CALIB__`, holding the calibration; skip it) and `<code>-<page>-log.json` (every play, move, undo and download with its time). See the user guide, "What the two files hold".
+From each page, one file: `<code>-<page>-results.json`. Its `results` part is the page's CSV with the final positions (`headers`, then `rows`, one per item with the same column names as `<page>.csv`, all values as text), plus `calib`, the calibration. Its `log` part is every play, move, undo and download with its time. See the user guide, "What the file holds".
+
+`python tools/study/results-to-csv.py <folder>` turns each file into `<code>-<page>-results.csv` (with one last row whose `ID` is `__PLEWMAP_CALIB__`, holding the calibration) and `<code>-<page>-log.json`, for a spreadsheet or the full Maplew editor. The scoring below reads the `.json` file directly.
 
 ## Scoring, in plain Python
 
 A square counts as placed on the figure whose rectangle contains its final `x`, `y`. Tested on a real download:
 
 ```python
-import csv
+import csv, json
 
-def score(results_csv, layout_csv, area=''):          # area='' : the figure itself; area='cell_' : its whole cell
+def score(results_json, layout_csv, area=''):         # area='' : the figure itself; area='cell_' : its whole cell
     figs = [f for f in csv.DictReader(open(layout_csv, encoding='utf-8')) if f['figure'] != '0']
     def figure_at(x, y):
         for f in figs:
@@ -83,19 +85,19 @@ def score(results_csv, layout_csv, area=''):          # area='' : the figure its
                 return int(f['figure'])
         return None                                    # still in the start area, in a margin, or in the top band
     out = []
-    for r in csv.DictReader(open(results_csv, encoding='utf-8')):
-        if r['ID'] == '__PLEWMAP_CALIB__' or r['kind'] != 'recording':
+    for r in json.load(open(results_json, encoding='utf-8'))['results']['rows']:
+        if r['kind'] != 'recording':
             continue
         placed = figure_at(float(r['x']), float(r['y']))
         out.append({'square': r['ID'], 'stimulus': r['desc::stimulus'], 'placed_on': placed,
                     'correct_figure': int(r['desc::correct_figure']), 'correct': placed == int(r['desc::correct_figure'])})
     return out
 
-for row in score('P07-g2-map1-results.csv', 'static/g2-map1/g2-map1-layout.csv'):
+for row in score('P07-g2-map1-results.json', 'static/g2-map1/g2-map1-layout.csv'):
     print(row)
 ```
 
-The results CSV carries `desc::stimulus` and `desc::correct_figure` itself, so the layout file is only needed to turn a position into a figure number. Two squares on one figure, or a figure left empty, show up as repeated or missing `placed_on` values.
+The results carry `desc::stimulus` and `desc::correct_figure` itself, so the layout file is only needed to turn a position into a figure number. Two squares on one figure, or a figure left empty, show up as repeated or missing `placed_on` values.
 
 ## Rebuilding the boards
 
