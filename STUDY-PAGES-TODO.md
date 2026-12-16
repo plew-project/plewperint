@@ -33,7 +33,7 @@ Map 2 pages (g1-map2, g2-map2), Finish window:
 - [ ] "That is 4 files in total: 2 from part 1 and 2 from this part." and its Japanese. **If the results are ever combined into one file per page (R10 in `REVIEW-FINDINGS.md`), this sentence and the "2 files" sentences on all four pages must change.**
 - [ ] "Your completion keyword appears here after you have downloaded both files." and its Japanese.
 - [ ] "Your completion keyword:" / 「完了キーワード：」
-- [ ] **`keyword`: still empty, so the page shows a red `[keyword]`.** Set it in `static/g1-map2/plew-setup-g1-map2.json` and `static/g2-map2/plew-setup-g2-map2.json`.
+- [x] `keyword`: **plewperint** for group 1 (g1-map2) and **blueprint** for group 2 (g2-map2).
 
 ## Suggested key for neutral names (item 1, not applied)
 

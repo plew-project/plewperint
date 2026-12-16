@@ -15,7 +15,7 @@ This repository has no editor. The look of the plot (axes, calibration, colours,
 - **Instructions** above the map. The researcher sets the text, which can run to several lines and several languages (see [The instruction line](#the-instruction-line)). The default is one line: "Click an item to hear it. Drag items to where you think they belong. Press Finish when you're done."
 - **The map**, with the items, a title and axis labels, and a legend at the bottom left. The legend is for reading only. Press **−** on it to make it smaller, and drag its handle (⋮⋮) to move it.
 - **Zoom controls** at the top right of the map: **+**, **−** and **⌂** (back to the whole map). The mouse wheel also zooms, and dragging the background pans. Zooming and panning never move an item.
-- **Undo** and **Finish** at the top right of the page. The researcher can change these labels; on the study pages they read **Undo / 一つ前の作業に戻す** and **Finish / 終了**, each on two lines.
+- **Finish** at the top right of the page. The researcher can change its label; on the study pages it reads **Finish / 終了**, on two lines. There is no **Undo** button: it is hidden on every page. **Ctrl+Z** still takes back the last move.
 
 There is no sidebar, no file drop and no record window.
 
@@ -36,7 +36,7 @@ Hovering over an item shows a short summary of it: its `ID` and other plain colu
 | Do this | What happens |
 |---|---|
 | **Drag** an item | It moves. Its new position is written into the data. |
-| Press **Undo**, or **Ctrl+Z** (**Cmd+Z** on a Mac) | The last move is taken back. |
+| Press **Ctrl+Z** (**Cmd+Z** on a Mac) | The last move is taken back. |
 | **Ctrl+Shift+Z** (**Cmd+Shift+Z**) | The move is made again. |
 
 Items with a **padlock** are locked. They cannot be dragged; only the researcher can unlock them, by changing the CSV.
@@ -146,7 +146,7 @@ The button labels and every text in the **Finish** window can be changed with a 
 
 | Entry | What it changes |
 |---|---|
-| `undo`, `finish` | The two buttons above the map |
+| `undo`, `finish` | The two buttons above the map. The Undo button is hidden, so `undo` is not shown. |
 | `finishTitle`, `finishText` | The title and the text at the top of the Finish window |
 | `participantLabel`, `participantPlaceholder` | The label of the code box, and the grey hint inside it while it is empty |
 | `downloadResults`, `downloadLog` | The two download buttons |

@@ -100,6 +100,6 @@
     "finishText": "This is the end of the experiment.\nPlease insert your Crowdworks ID in \"Your participant code\", click on \"Download results (CSV)\" and \"Download log\", and confirm that you have downloaded 2 files.\nPlease attach the downloaded files on Crowdworks as deliverables. [[That is 4 files in total: 2 from part 1 and 2 from this part.]]\n\nこれで実験が終了しました。\n「あなたの参加者ID」にCrowdworksのIDを入れた上で、「結果をダウンロードする (CSV)」、「logをダウンロードする」を押し、2つのファイルがダウンロードされたことを確認してください。\nダウンロードしたファイルは、Crowdworksに成果物として添付してください。[[1つ目の作業の2つと、この作業の2つ、合計4つのファイルです。]]",
     "pendingText": "[[Your completion keyword appears here after you have downloaded both files.\n2つのファイルをダウンロードすると、ここに完了キーワードが表示されます。]]",
     "doneText": "[[Your completion keyword:\n完了キーワード：]] {keyword}",
-    "keyword": ""
+    "keyword": "plewperint"
   }
 }

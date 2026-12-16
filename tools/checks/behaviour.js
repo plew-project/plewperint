@@ -301,17 +301,22 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
     const o = await p.evaluate(()=>({ note:[...document.querySelectorAll('.item-note')].map(n=>n.textContent).join('|'), playing:S.playingIndex, log:S.session.events.map(e=>e.type).join(',') }));
     return { ok:o.note === 'Sound could not be played' && o.playing === null && o.log === 'play,play-error', observed:o };
   });
-  await check('PART-drag-and-lock', 'an unlocked item drags, a locked one does not; Undo restores and is logged', async (open)=>{
+  await check('PART-drag-and-lock', 'an unlocked item drags, a locked one does not; Ctrl+Z restores and is logged', async (open)=>{
     const p = await open(); await partLoad(p);
     const lockedBefore = await xy(p, 2); await drag(p, 2, 80, 60); const lockedAfter = await xy(p, 2);
     const freeBefore = await xy(p, 0); await drag(p, 0, 80, 60); const freeAfter = await xy(p, 0);
     const btnAfterMove = await p.evaluate(()=>document.getElementById('participantUndoBtn').disabled);
-    await p.click('#participantUndoBtn'); await p.waitForTimeout(100);
+    await p.keyboard.press('Control+z'); await p.waitForTimeout(100);
     const undone = await xy(p, 0);
     const o = await p.evaluate(()=>({ btn:document.getElementById('participantUndoBtn').disabled, log:S.session.events.map(e=>e.type + ':' + (e.item || '')).join(','),
       move:(()=>{ const m = S.session.events.find(e=>e.type === 'move'); return m && !!(m.from && m.to); })(), playing:S.playingIndex }));
     const ok = lockedBefore === lockedAfter && freeBefore !== freeAfter && !btnAfterMove && undone === freeBefore && o.btn && o.log === 'move:A,undo:A' && o.move && o.playing === null;
     return { ok, observed:{ locked:lockedBefore === lockedAfter, moved:freeBefore !== freeAfter, undoEnabled:!btnAfterMove, restored:undone === freeBefore, ...o } };
+  });
+  await check('PART-no-undo-button', 'participants see no Undo button, only Finish', async (open)=>{
+    const p = await open(); await partLoad(p);
+    const o = await p.evaluate(()=>({ undoShown:getComputedStyle(document.getElementById('participantUndoBtn')).display !== 'none', finishShown:getComputedStyle(document.getElementById('finishBtn')).display !== 'none' }));
+    return { ok:!o.undoShown && o.finishShown, observed:o };
   });
   await check('PART-study-dataset', 'the start-page dataset loads: 40 items, 5 locked, its own instruction line, legend for reading only', async (open)=>{
     const p = await open(STUDY_BOOT); await waitExample(p);
@@ -413,7 +418,7 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
   // The four study pages: map 1 of both groups uses sentence set A, map 2 set B (same order of figures and squares
   // within a set); group 1 sees old-school then new-wave, group 2 the reverse. <page>-layout.csv says where each
   // figure is, for scoring, and must agree with the page's CSV.
-  await check('PART-study-pairs', 'map 1s share set A and map 2s set B (same items, order and sounds); styles alternate; CSV, layout file and board agree; map 1 links to its map 2', async (open)=>{
+  await check('PART-study-pairs', 'map 1s share set A and map 2s set B (same items, order and sounds); styles alternate; CSV, layout file and board agree; map 1 links to its map 2; map 2 keywords are plewperint (group 1) and blueprint (group 2)', async (open)=>{
     const readCsv = (f)=>{ const [h, ...rows] = fs.readFileSync(path.join(ROOT, 'static', f), 'utf8').trim().split('\n').map(l=>l.split(','));
       return rows.map(r=>Object.fromEntries(h.map((k, i)=>[k, r[i]]))); };
     const recs = (pg)=>readCsv(`${pg}/${pg}.csv`).filter(r=>r.kind === 'recording');
@@ -438,14 +443,14 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
       out[pg] = await p.evaluate(()=>({ ds:S.datasetName, size:S.imgW + 'x' + S.imgH, squares:document.querySelectorAll('#overlay .pt-shape.draggable').length,
         locked:document.querySelectorAll('#overlay .pt-shape.locked').length, media:Object.keys(S.media).length, title:S.labels.title,
         lines:document.getElementById('instructionLine').textContent.split('\n').length, gray:/gray lines/.test(document.getElementById('instructionLine').textContent),
-        finish:document.getElementById('finishBtn').textContent, next:S.ui.nextUrl || null, keyword:'keyword' in S.ui }));
+        finish:document.getElementById('finishBtn').textContent, next:S.ui.nextUrl || null, keyword:S.ui.keyword }));
     }
     const style = { 'g1-map1':'old', 'g1-map2':'new', 'g2-map1':'new', 'g2-map2':'old' };
     const ok = sets.A && sets.B && sets.differ && Object.entries(files).every(([pg, f])=>f.squares === 8 && f.hums === (style[pg] === 'new' ? 8 : 0) && f.figures === 8
         && f.keyMatches && f.squaresInStart && f.humsOnFigure && f.noLetterOnOwnNumber)
       && Object.entries(out).every(([pg, o])=>o.ds === pg + '.csv' && o.size === '2400x1670' && o.squares === 8 && o.locked === (style[pg] === 'new' ? 8 : 0)
         && o.media === o.squares + o.locked && o.title === '' && o.lines >= 11 && o.gray === (style[pg] === 'new') && o.finish === 'Finish\n終了')
-      && out['g1-map1'].next === '../g1-map2/' && out['g2-map1'].next === '../g2-map2/' && out['g1-map2'].keyword && out['g2-map2'].keyword && !out['g1-map2'].next && !out['g2-map2'].next;
+      && out['g1-map1'].next === '../g1-map2/' && out['g2-map1'].next === '../g2-map2/' && out['g1-map2'].keyword === 'plewperint' && out['g2-map2'].keyword === 'blueprint' && !out['g1-map2'].next && !out['g2-map2'].next;
     return { ok, observed:{ sets, files, pages:out } };
   });
   await check('PART-load-failure-message', 'a dataset that cannot be loaded says so on the page itself, not only in the hidden sidebar', async (open)=>{
