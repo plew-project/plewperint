@@ -19,6 +19,7 @@ Decided and closed: the old-school instructions keep "blue lines and dots" (R16)
 Text between `[[` and `]]` in the setup files shows **in red** on the page. When a piece is approved, remove the brackets.
 
 All four pages:
+- [ ] **The page now gives one file, not two (R10 done).** The setup files' wording was left as it was and must be brought in line by its owners: the button `downloadResults` still says "Download results (CSV) / 結果をダウンロードする (CSV)" (the file is JSON now); `downloadLog` ("Download log") is no longer shown and can be deleted; every "2 files", "4 files", "both files" and "these 2 files" below, English and Japanese, should say one file per part (two in total).
 - [ ] `participantPlaceholder`: "Crowdworks ID" (the grey hint inside the empty code box).
 - [ ] Button labels on two lines, English above Japanese.
 
@@ -30,7 +31,7 @@ Map 1 pages (g1-map1, g2-map1), Finish window:
 - [ ] `nextUrl`: `../g1-map2/` and `../g2-map2/`. Decide whether to keep the link.
 
 Map 2 pages (g1-map2, g2-map2), Finish window:
-- [ ] "That is 4 files in total: 2 from part 1 and 2 from this part." and its Japanese. **If the results are ever combined into one file per page (R10 in `REVIEW-FINDINGS.md`), this sentence and the "2 files" sentences on all four pages must change.**
+- [ ] "That is 4 files in total: 2 from part 1 and 2 from this part." and its Japanese. **The results are now one file per page (R10 in `REVIEW-FINDINGS.md`), so this sentence and the "2 files" sentences on all four pages must change.**
 - [ ] "Your completion keyword appears here after you have downloaded both files." and its Japanese.
 - [ ] "Your completion keyword:" / 「完了キーワード：」
 - [x] `keyword`: **plewperint** for group 1 (g1-map2) and **blueprint** for group 2 (g2-map2).
@@ -55,4 +56,4 @@ node tools/checks/behaviour.js --only SMOKE-page
 node tools/checks/behaviour.js --only PART-study-pairs
 ```
 
-Then open each page with `hugo server` (`http://localhost:1313/g1-map1/` …), listen to a few items, drag one, press **Finish**, download both files, and follow the link from map 1 to map 2. Follow `tools/code-userguide-review.md` before opening the pull request.
+Then open each page with `hugo server` (`http://localhost:1313/g1-map1/` …), listen to a few items, drag one, press **Finish**, download the results file, and follow the link from map 1 to map 2. Follow `tools/code-userguide-review.md` before opening the pull request.

@@ -372,33 +372,34 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
     const ok = o.visible && /ID:\s*A/.test(o.text) && /🎵/.test(o.text) && !/click|edit|compare|mark/i.test(o.text) && !/Ta\d|Du\d|correct|stimulus/i.test(o.text);
     return { ok, observed:o };
   });
-  await check('PART-finish-downloads', 'Finish gives a results CSV (moved values, lock column, calibration row) and a JSON log, named with the participant code', async (open)=>{
+  await check('PART-finish-downloads', 'Finish gives one JSON file, named with the participant code: the results table (moved values, lock column, calibration) and the log', async (open)=>{
     const p = await open(); await partLoad(p);
     await drag(p, 0, 80, 60);
     const moved = await xy(p, 0);
     await p.click('#finishBtn');
     const panel = await p.evaluate(()=>document.getElementById('finishOverlay').classList.contains('active'));
+    const buttons = await p.evaluate(()=>document.querySelectorAll('#finishOverlay .btn-row button').length);
     await p.fill('#participantCode', 'P 07/x');
     const warnBefore = await p.evaluate(()=>sessionNeedsDownload());
-    const [d1] = await Promise.all([p.waitForEvent('download'), p.click('text=Download results (CSV)')]);
-    const warnHalf = await p.evaluate(()=>sessionNeedsDownload());
-    const [d2] = await Promise.all([p.waitForEvent('download'), p.click('text=Download log')]);
+    const [d1] = await Promise.all([p.waitForEvent('download'), p.click('#downloadResultsBtn')]);
     const warnAfter = await p.evaluate(()=>sessionNeedsDownload());
-    const csv = fs.readFileSync(await d1.path(), 'utf8').split('\n'), log = JSON.parse(fs.readFileSync(await d2.path(), 'utf8'));
+    const file = JSON.parse(fs.readFileSync(await d1.path(), 'utf8')), res = file.results || {}, log = file.log || {};
+    const rowA = (res.rows || [])[0] || {};
     await p.keyboard.press('Escape');
     const closed = await p.evaluate(()=>!document.getElementById('finishOverlay').classList.contains('active'));
-    const o = { panel, names:[d1.suggestedFilename(), d2.suggestedFilename()].join(' '), header:csv[0], rowA:csv[1].split(',').slice(1, 3).join(',') === moved,
-      calibRow:csv.some(l=>l.startsWith('__PLEWMAP_CALIB__')), participant:log.participant, events:log.events.map(e=>e.type).join(','), warn:[warnBefore, warnHalf, warnAfter].join(','), closed };
-    const ok = panel && o.names === 'P_07_x-part-results.csv P_07_x-part-log.json' && o.header === 'name,loc::x,loc::y,med::audio,lock::locked' && o.rowA && o.calibRow
-      && o.participant === 'P 07/x' && o.events === 'move,download,download' && o.warn === 'true,true,false' && closed;
+    const o = { panel, buttons, name:d1.suggestedFilename(), version:file.version, header:(res.headers || []).join(','), rows:(res.rows || []).length,
+      rowA:[rowA['loc::x'], rowA['loc::y']].join(',') === moved, lock:'lock::locked' in rowA, calib:!!(res.calib && res.calib.mode),
+      participant:log.participant, events:(log.events || []).map(e=>e.type).join(','), warn:[warnBefore, warnAfter].join(','), closed };
+    const ok = panel && buttons === 1 && o.name === 'P_07_x-part-results.json' && o.version === 2 && o.header === 'name,loc::x,loc::y,med::audio,lock::locked'
+      && o.rows === 4 && o.rowA && o.lock && o.calib && o.participant === 'P 07/x' && o.events === 'move,download' && o.warn === 'true,false' && closed;
     return { ok, observed:o };
   });
-  await check('PART-finish-gate', 'setup "ui" text replaces the labels; [[…]] shows red; the next link or keyword shows only while both downloads are up to date', async (open)=>{
+  await check('PART-finish-gate', 'setup "ui" text replaces the labels; [[…]] shows red; the next link or keyword shows only while the download is up to date', async (open)=>{
     const p = await open(); await partLoad(p);
     const defaults = await p.evaluate(()=>({ finish:document.getElementById('finishBtn').textContent, text:document.getElementById('finishText').textContent.slice(0, 25),
       pending:getComputedStyle(document.getElementById('finishPending')).display, done:getComputedStyle(document.getElementById('finishDone')).display }));
-    await p.evaluate(()=>applyVisualizationConfig({ ui:{ finish:'Finish\n終了', finishText:'Read [[this]] first.', participantLabel:'ID', downloadResults:'R', downloadLog:'L',
-      pendingText:'Download both.', doneText:'Go: {link} {keyword}', nextUrl:'', keyword:'' } }));
+    await p.evaluate(()=>applyVisualizationConfig({ ui:{ finish:'Finish\n終了', finishText:'Read [[this]] first.', participantLabel:'ID', downloadResults:'R',
+      pendingText:'Download it.', doneText:'Go: {link} {keyword}', nextUrl:'', keyword:'' } }));
     const shown = ()=>p.evaluate(()=>[getComputedStyle(document.getElementById('finishPending')).display, getComputedStyle(document.getElementById('finishDone')).display].join('/'));
     await drag(p, 0, 80, 60);
     await p.click('#finishBtn');
@@ -406,17 +407,15 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
       results:document.getElementById('downloadResultsBtn').textContent, label:document.getElementById('participantCodeLabel').textContent, saved:JSON.stringify(buildVisualizationConfig().ui.finish) }));
     const s0 = await shown();
     await Promise.all([p.waitForEvent('download'), p.click('#downloadResultsBtn')]); const s1 = await shown();
-    await Promise.all([p.waitForEvent('download'), p.click('#downloadLogBtn')]); const s2 = await shown();
-    await p.keyboard.press('Escape'); await drag(p, 3, 30, -20); await p.click('#finishBtn'); const s3 = await shown();
+    await p.keyboard.press('Escape'); await drag(p, 3, 30, -20); await p.click('#finishBtn'); const s2 = await shown();
     await p.evaluate(()=>{ S.ui.nextUrl = 'next/'; S.ui.nextLabel = 'Part 2'; S.ui.keyword = 'apple'; applyUiText(); });
     await Promise.all([p.waitForEvent('download'), p.click('#downloadResultsBtn')]);
-    await Promise.all([p.waitForEvent('download'), p.click('#downloadLogBtn')]);
     const filled = await p.evaluate(()=>({ shown:getComputedStyle(document.getElementById('finishDone')).display, link:document.getElementById('finishNextLink').getAttribute('href'),
       linkText:document.getElementById('finishNextLink').textContent, keyword:document.querySelector('#finishDone .ui-keyword').textContent }));
-    const o = { defaults, labels, gate:[s0, s1, s2, s3].join(' '), filled };
-    const ok = defaults.finish === 'Finish' && defaults.text === 'Download both files and s' && defaults.pending === 'none' && defaults.done === 'none'
+    const o = { defaults, labels, gate:[s0, s1, s2].join(' '), filled };
+    const ok = defaults.finish === 'Finish' && defaults.text === 'Download the results file' && defaults.pending === 'none' && defaults.done === 'none'
       && labels.finish === 'Finish\n終了' && labels.red === 'this|[link]|[keyword]' && labels.results === 'R' && labels.label === 'ID' && labels.saved === '"Finish\\n終了"'
-      && o.gate === 'block/none block/none none/block block/none' && filled.shown === 'block' && filled.link === 'next/' && filled.linkText === 'Part 2' && filled.keyword === 'apple';
+      && o.gate === 'block/none none/block block/none' && filled.shown === 'block' && filled.link === 'next/' && filled.linkText === 'Part 2' && filled.keyword === 'apple';
     return { ok, observed:o };
   });
   // The four study pages: map 1 points to its group's map 2, map 2 ends the study; the pairs share their data.

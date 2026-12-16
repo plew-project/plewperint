@@ -153,13 +153,13 @@ td:first-child { color:var(--fg); }
   <section id="journey">
     <div class="part-label">Part 1 · For everyone</div>
     <h2>What a participant does, in four steps</h2>
-    <p class="lead">Everything happens inside the participant's browser. Nothing is uploaded; at the end the participant downloads two files and sends them to the researcher.</p>
+    <p class="lead">Everything happens inside the participant's browser. Nothing is uploaded; at the end the participant downloads one file and sends it to the researcher.</p>
 
     <ol class="steps" role="tablist" aria-label="Steps">
       <li><button class="step-btn" role="tab" aria-selected="true" aria-controls="step-1" id="tab-1"><strong>Open the link</strong><span>The dataset loads by itself</span></button></li>
       <li><button class="step-btn" role="tab" aria-selected="false" aria-controls="step-2" id="tab-2"><strong>Listen</strong><span>Click an item</span></button></li>
       <li><button class="step-btn" role="tab" aria-selected="false" aria-controls="step-3" id="tab-3"><strong>Move</strong><span>Drag an item</span></button></li>
-      <li><button class="step-btn" role="tab" aria-selected="false" aria-controls="step-4" id="tab-4"><strong>Finish</strong><span>Download two files</span></button></li>
+      <li><button class="step-btn" role="tab" aria-selected="false" aria-controls="step-4" id="tab-4"><strong>Finish</strong><span>Download one file</span></button></li>
     </ol>
 
     <div class="step-panels">
@@ -197,8 +197,8 @@ td:first-child { color:var(--fg); }
         <h3>4 · Finish</h3>
         <p><b>Finish</b> opens a small window with a box for the participant code and two download buttons.</p>
         <div class="cols3">
-          <div><h4>The participant does</h4><ul><li>Types their participant code.</li><li>Presses <b>Download results (CSV)</b> and <b>Download log</b>.</li><li>Sends both files to the researcher.</li></ul></div>
-          <div><h4>Maplew does</h4><ul><li>Names both files after the code and the page, for example <code>P07-g1-map1-results.csv</code> and <code>P07-g1-map1-log.json</code>.</li><li>Once both files are downloaded, shows what the setup file says comes next: on a map-1 page the link to map 2, on a map-2 page the completion keyword. A later move hides it again until both files are downloaded again.</li><li>Writes the final positions, with the calibration row, into the CSV.</li></ul></div>
+          <div><h4>The participant does</h4><ul><li>Types their participant code.</li><li>Presses <b>Download results</b>.</li><li>Sends the file to the researcher.</li></ul></div>
+          <div><h4>Maplew does</h4><ul><li>Names the file after the code and the page, for example <code>P07-g1-map1-results.json</code>.</li><li>Once the file is downloaded, shows what the setup file says comes next: on a map-1 page the link to map 2, on a map-2 page the completion keyword. A later move hides it again until the file is downloaded again.</li><li>Puts the final positions with the calibration, and the log, into the one file. <code>tools/study/results-to-csv.py</code> turns it back into a results CSV and a log.</li></ul></div>
           <div><h4>Good to know</h4><ul><li>The window can be closed and the work continued; download again at the end.</li><li>Leaving the page with moves that are not yet in both downloads asks first.</li></ul></div>
         </div>
       </div>
@@ -319,7 +319,7 @@ td:first-child { color:var(--fg); }
       <h3>5 · Outputs</h3>
       <button class="node" data-k="o-svg" aria-pressed="false"><b>Points on the map</b><small>#overlay (SVG)</small></button>
       <button class="node" data-k="o-play" aria-pressed="false"><b>Click to play</b><small>playRowAudio · showItemNote</small></button>
-      <button class="node" data-k="o-finish" aria-pressed="false"><b>Finish</b><small>downloadResultsCSV · downloadSessionLog</small></button>
+      <button class="node" data-k="o-finish" aria-pressed="false"><b>Finish</b><small>downloadResultsFile · buildResultsFile</small></button>
       <button class="node" data-k="o-export" aria-pressed="false"><b>Record window, editor exports</b><small>openModal · downloadCSV (unused)</small></button>
     </div>
   </div>
@@ -343,7 +343,7 @@ td:first-child { color:var(--fg); }
       <tr><td>Drag the map</td><td><code>initMapNavigation</code></td><td><code>view.tx</code>, <code>view.ty</code></td><td>CSS transform only</td></tr>
       <tr><td>Click an item</td><td><code>onPointClick</code> → <code>playRowAudio</code></td><td><code>playingIndex</code>; one log entry</td><td>None: <code>markPlaying</code> moves the ring</td></tr>
       <tr><td>Drag an item that is not locked</td><td><code>startPointDrag</code> (refused by <code>rowLocked</code>)</td><td>The row's X and Y while dragging; one undo entry and one log entry on release; the tab's saved copy</td><td>That element only while dragging; full on release</td></tr>
-      <tr><td>Finish, then a download button</td><td><code>openFinishPanel</code>, <code>downloadResultsCSV</code>, <code>downloadSessionLog</code></td><td><code>session.downloads</code>; one log entry each</td><td>None</td></tr>
+      <tr><td>Finish, then a download button</td><td><code>openFinishPanel</code>, <code>downloadResultsFile</code></td><td><code>session.downloads</code>; one log entry</td><td>None</td></tr>
       <tr><td>Undo and redo (not reachable by a participant: button hidden, Ctrl+Z off)</td><td><code>undo</code>, <code>redo</code></td><td><code>data</code>, both stacks; then <code>classifyColumns</code>; one log entry</td><td>Full</td></tr>
       <tr><td>Change a column's role</td><td><code>setColumnRole</code></td><td><code>roleOverrides</code>; then <code>classifyColumns</code> and both sets of dropdowns</td><td>Full, three times</td></tr>
       <tr><td>Save to CSV, Export setup, Snapshot PNG</td><td><code>downloadCSV</code>, <code>downloadVisualizationConfig</code>, <code>downloadSnapshot</code></td><td>Read only</td><td>None</td></tr>
@@ -435,7 +435,7 @@ td:first-child { color:var(--fg); }
     panels: ['Legend', 'renderLegend() builds one read-only legend per redraw with buildLegendHtml() and shows it on the map (and in the hidden sidebar). renderFilters() and renderSpeakerFilter() still rebuild their hidden chips.', 'renderLegend · buildLegendHtml · renderMapLegendContent · renderFilters'],
     'o-svg': ['Points on the map', 'One SVG element per visible row (circle, rect or path) inside #overlay, which sits exactly on top of the background <img>. Each carries data-row, its row\'s _index, and the class draggable or locked. Locked rows also get a padlock group that ignores the mouse.', '#overlay · #bgImage · #mapZoomWrap · showTooltip · onPointClick · startPointDrag'],
     'o-play': ['Click to play', 'A click on an item calls playRowAudio(): one shared Audio element plays the first audio file of the row\'s med:: columns, and markPlaying() moves a yellow ring without a full redraw. A second click on the same item stops it. No audio shows "No sound" beside the item for two seconds; a file that will not play shows "Sound could not be played". Each case is logged.', 'onPointClick · playRowAudio · stopRowAudio · rowAudioUrl · markPlaying · showItemNote'],
-    'o-finish': ['Finish', 'Finish opens a small window with a participant code box and two buttons. Results: generateCSV() with the final positions and the calibration row. Log: buildSessionLog() as JSON. Both are named after the code. Every play, move, undo, redo and download is logged and saved in sessionStorage, so a reload keeps the work; the page warns before closing while a change is not yet in both downloads.', 'openFinishPanel · downloadResultsCSV · downloadSessionLog · buildSessionLog · logSession · saveSession · sessionNeedsDownload'],
+    'o-finish': ['Finish', 'Finish opens a small window with a participant code box and one button. It downloads one JSON file named after the code: results (buildResultsTable(): headers, rows with the final positions, calibration) and log (buildSessionLog()). Every play, move, undo, redo and download is logged and saved in sessionStorage, so a reload keeps the work; the page warns before closing while a change is not yet in a download.', 'openFinishPanel · downloadResultsFile · buildResultsFile · buildResultsTable · buildSessionLog · logSession · saveSession · sessionNeedsDownload'],
     'o-export': ['Record window and editor exports', 'Left in the code from the full editor, and no longer reachable: the record window (openModal, the editor, the comparison, the transcript viewer) and the sidebar exports (Save to CSV, Export setup, Snapshot PNG). generateCSV() is still used, by the results download.', 'openModal · openRecordEditor · fillAlignViewer · downloadCSV · downloadSnapshot · generateCSV'],
   };
   var detail = document.getElementById('nodeDetail');

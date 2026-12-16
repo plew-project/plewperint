@@ -1,6 +1,6 @@
 # plew-map — User guide
 
-In this repository **plew-map** is a **participant page**. Everyone who opens the study link sees the same pre-loaded dataset: items placed on a background, such as sounds on a vowel chart or recordings on a map. Participants click an item to hear it and drag items to where they think they belong. When they are done they press **Finish** and download two files for the researcher.
+In this repository **plew-map** is a **participant page**. Everyone who opens the study link sees the same pre-loaded dataset: items placed on a background, such as sounds on a vowel chart or recordings on a map. Participants click an item to hear it and drag items to where they think they belong. When they are done they press **Finish** and download one file for the researcher.
 
 This guide has two parts. [What participants see and do](#what-participants-see-and-do) describes the page from the participant's side. [Preparing a study](#preparing-a-study) is for the researcher who sets it up. For the overall picture, see the **How it works** page: `how-it-works.html` in this folder, or `/how-it-works/` on the site.
 
@@ -40,7 +40,7 @@ Hovering over an item shows a short summary of it: its `ID` and other plain colu
 
 Items with a **padlock** are locked. They cannot be dragged; only the researcher can unlock them, by changing the CSV.
 
-The work is kept in the browser tab as it happens. If the page is reloaded, the moves are still there. If the researcher has changed the page's data since (a new CSV, even under the same name), the earlier moves are not put back: the page starts fresh, because the old moves would land on the wrong items. Closing the tab ends the session, so participants should download their files first. If they try to close or leave the page with moves that are not yet in both downloads, the browser asks first.
+The work is kept in the browser tab as it happens. If the page is reloaded, the moves are still there. If the researcher has changed the page's data since (a new CSV, even under the same name), the earlier moves are not put back: the page starts fresh, because the old moves would land on the wrong items. Closing the tab ends the session, so participants should download their file first. If they try to close or leave the page with moves that are not yet in a download, the browser asks first.
 
 Dragging needs a mouse or a trackpad. On a touch screen a tap plays the sound, but items cannot be dragged yet.
 
@@ -49,24 +49,25 @@ Dragging needs a mouse or a trackpad. On a touch screen a tap plays the sound, b
 Press **Finish**. A small window opens:
 
 1. Type your participant code into **Your participant code**.
-2. Press **Download results (CSV)**.
-3. Press **Download log**.
-4. Send both files to the researcher.
+2. Press **Download results**.
+3. Send the file to the researcher.
 
-Both files are named after the code and the page's CSV: with the code `P07` on the page `g1-map1` they are `P07-g1-map1-results.csv` and `P07-g1-map1-log.json`. Characters other than letters, digits, `-` and `_` become `_` in the file names. The window can be closed (**×** or **Esc**) and the work continued; download both files again at the end.
+The file is named after the code and the page's CSV: with the code `P07` on the page `g1-map1` it is `P07-g1-map1-results.json`. Characters other than letters, digits, `-` and `_` become `_` in the file name. The window can be closed (**×** or **Esc**) and the work continued; download the file again at the end.
 
-The researcher can change every text in this window (see [The page's wording](#the-pages-wording)), and can add a message below the two download buttons that changes once **both** files are downloaded. The study pages use it like this:
+The researcher can change every text in this window (see [The page's wording](#the-pages-wording)), and can add a message below the download button that changes once the file is downloaded. The study pages use it like this:
 
-- **Map 1** (`/g1-map1/`, `/g2-map1/`): the window asks for the two files first. Once both are downloaded, a link to map 2 appears below the buttons.
-- **Map 2** (`/g1-map2/`, `/g2-map2/`): the window ends the study. Once both files are downloaded, the completion keyword appears below the buttons.
+- **Map 1** (`/g1-map1/`, `/g2-map1/`): the window asks for the file first. Once it is downloaded, a link to map 2 appears below the button.
+- **Map 2** (`/g1-map2/`, `/g2-map2/`): the window ends the study. Once the file is downloaded, the completion keyword appears below the button.
 
-If the participant moves an item after downloading, the link or keyword is hidden again until both files are downloaded again, so the files always match the final positions.
+If the participant moves an item after downloading, the link or keyword is hidden again until the file is downloaded again, so the file always matches the final positions.
 
-### What the two files hold
+### What the file holds
 
-**Results CSV.** The full table with each item's final position, every other column unchanged (prefixes such as `lock::` included), and one extra row at the end, starting `__PLEWMAP_CALIB__`, that holds the calibration. The full Maplew editor reads that row, so the results file loads straight back into it with everything in the right place.
+One JSON file with two parts.
 
-**Log (JSON).** The participant code, when the session started, when the file was saved, the names of the X and Y columns, and a list of events in the order they happened. Each event has a `time` and a `type`; events about an item also have `row` (its row number in the CSV, counting from 1 below the header) and `item` (its name, taken from a `name`, `title` or `ID` column).
+**`results`.** The full table with each item's final position: `headers` (the column names, prefixes such as `lock::` included), `rows` (one entry per item, every column unchanged except the final position) and `calib` (the calibration). To open a participant's work in the full Maplew editor, turn the file into a CSV first with `tools/study/results-to-csv.py` (see [Reading the results](#reading-the-results)); that CSV has the calibration row the editor reads, so everything lands in the right place.
+
+**`log`.** The participant code, when the session started, when the file was saved, the names of the X and Y columns, and a list of events in the order they happened. Each event has a `time` and a `type`; events about an item also have `row` (its row number in the CSV, counting from 1 below the header) and `item` (its name, taken from a `name`, `title` or `ID` column).
 
 | `type` | When | Extra fields |
 |---|---|---|
@@ -76,7 +77,17 @@ If the participant moves an item after downloading, the link or keyword is hidde
 | `move` | An item was dragged | `from` and `to`, each with `x` and `y` |
 | `undo`, `redo` | A move was taken back or made again | `label` |
 | `reload` | The page was reloaded and the earlier work restored | |
-| `download` | A file was downloaded | `file`: `results` or `log` |
+| `download` | The file was downloaded | `file`: `results` (files from before the one-file change also have `log`) |
+
+### Reading the results
+
+Each participant sends one `.json` file per page. To get the two files the page used to give (a results CSV and a log), run this from the repository folder, naming the participants' files or the folder that holds them:
+
+```bash
+python tools/study/results-to-csv.py path/to/uploads
+```
+
+Next to each `P07-g1-map1-results.json` it writes `P07-g1-map1-results.csv` (for a spreadsheet; it adds `participant_id` and `condition` on every row) and `P07-g1-map1-log.json`. How to score them is in `STUDY-LAYOUT.md`.
 
 ---
 
@@ -133,9 +144,8 @@ The button labels and every text in the **Finish** window can be changed with a 
   "finishText": "This is the end of the experiment. …",
   "participantLabel": "Your participant code\nあなたの参加者ID",
   "participantPlaceholder": "Crowdworks ID",
-  "downloadResults": "Download results (CSV)\n結果をダウンロードする (CSV)",
-  "downloadLog": "Download log\nlogをダウンロードする",
-  "pendingText": "Your completion keyword appears here after you have downloaded both files.",
+  "downloadResults": "Download results\n結果をダウンロードする",
+  "pendingText": "Your completion keyword appears here after you have downloaded the file.",
   "doneText": "Your completion keyword: {keyword}",
   "keyword": "",
   "nextUrl": "",
@@ -148,9 +158,9 @@ The button labels and every text in the **Finish** window can be changed with a 
 | `undo`, `finish` | The two buttons above the map. The Undo button is hidden, so `undo` is not shown. |
 | `finishTitle`, `finishText` | The title and the text at the top of the Finish window |
 | `participantLabel`, `participantPlaceholder` | The label of the code box, and the grey hint inside it while it is empty |
-| `downloadResults`, `downloadLog` | The two download buttons |
-| `pendingText` | Shown below the download buttons until both files are downloaded |
-| `doneText` | Shown there instead once both files are downloaded |
+| `downloadResults` | The download button. (A `downloadLog` entry, from before the page gave one file, is ignored.) |
+| `pendingText` | Shown below the download button until the file is downloaded |
+| `doneText` | Shown there instead once the file is downloaded |
 | `nextUrl`, `nextLabel` | Where `{link}` goes, and the words shown for it. A relative address such as `../g1-map2/` works both on your computer and on the published site. The link opens in the same tab. |
 | `keyword` | The word shown for `{keyword}` |
 
@@ -215,11 +225,11 @@ Saved work lives in the browser tab. To start again from the original positions,
 - Items cannot be dragged on a touch screen yet; a tap plays the sound.
 - Items under the zoom controls (top right of the map) or under the legend cannot be clicked until the map is zoomed or panned, or the legend is minimised or moved.
 - Saved work is kept only in the browser tab. Closing the tab loses anything not downloaded.
-- The results and log are downloaded by the participant; nothing is sent anywhere automatically.
+- The results file (final positions and log) is downloaded by the participant; nothing is sent anywhere automatically.
 - A category value or column name containing an apostrophe (`Valle d'Aosta`) plots normally, but is best avoided.
 - A line break inside a cell splits the row in two when the CSV is loaded.
 - The participant code is asked for on each page; it is not carried from map 1 to map 2.
-- A few short messages are still in English only: **No sound**, **Sound could not be played**, the download confirmations in the Finish window, the loading banner and the browser's question when leaving the page.
+- A few short messages are still in English only: **No sound**, **Sound could not be played**, the download confirmation in the Finish window, the loading banner and the browser's question when leaving the page.
 - Long instructions push the map down; on a small screen the participant has to scroll to see the bottom of it.
 
 Details are in `REVIEW-FINDINGS.md`.

@@ -494,8 +494,7 @@ fillAlignViewer
 
 | Button | Function | File name | Contents |
 |--------|----------|-----------|----------|
-| Download results (CSV), Finish window | `downloadResultsCSV()` → `generateCSV()` | `<code>-<name>-results.csv` | As Save to CSV, below |
-| Download log, Finish window | `downloadSessionLog()` → `buildSessionLog()` | `<code>-<name>-log.json` | The session log ([section 16](#16-the-participant-page)) |
+| Download results, Finish window | `downloadResultsFile()` → `buildResultsFile()` | `<code>-<name>-results.json` | `results` (the table as Save to CSV writes it, from `buildResultsTable()`) and `log` (the session log from `buildSessionLog()`); see [section 16](#16-the-participant-page) |
 | Save to CSV | `downloadCSV()` → `generateCSV()` | `<name>-calibrated.csv` | Headers through `displayRolePrefix()`, cells through `csvCell()`, plus the calibration row from `buildCalibPayload()` when calibration is valid |
 | Snapshot PNG | `downloadSnapshot()` | `<name>-snapshot.png` | Background + a serialised copy of `#overlay` on a canvas at image resolution (`loadImage()`); labels in the margins; legend via `captureLegendForSnapshot()` (`legendSnapshotScale()`, `html2canvas`) |
 | Export setup | `downloadVisualizationConfig()` → `buildVisualizationConfig()` | `plew-setup-<name>.json` | See below |
@@ -559,7 +558,7 @@ On the plot:
 | Click a point | `onPointClick()` → `playRowAudio()` |
 | Drag a point (not locked) | `startPointDrag()` |
 | **Undo** (map header; hidden by CSS, `#participantUndoBtn { display:none }`) | `undo()` |
-| **Finish** (map header) | `openFinishPanel()` → `updateFinishGate()`; in the window: `onParticipantCodeInput()`, `downloadResultsCSV()`, `downloadSessionLog()`, `closeFinishPanel()`, and the next-page link when the setup gives one |
+| **Finish** (map header) | `openFinishPanel()` → `updateFinishGate()`; in the window: `onParticipantCodeInput()`, `downloadResultsFile()`, `closeFinishPanel()`, and the next-page link when the setup gives one |
 
 Keyboard (the `keydown` listener under TOOLTIP & MODAL): `Esc` closes the record modal and the Finish window; `Ctrl/Cmd+Z` and `Ctrl/Cmd+Shift+Z` are commented out (no undo or redo for participants; uncomment the two lines to bring them back). Ignored while typing in a field, except `Esc`. The `B` shortcut for the sidebar is gone.
 
@@ -675,7 +674,7 @@ Every function in `plew-map.html`, grouped by the banner it sits under, in sourc
 - locks: `lockColumn`, `rowLocked`, `lockGlyph`
 - playback: `rowAudioUrl`, `playRowAudio`, `stopRowAudio`, `markPlaying`, `showItemNote`
 - the log and the tab's saved copy: `logSession`, `dataFingerprint`, `sessionKey`, `saveSession`, `restoreSession`, `sessionNeedsDownload`
-- Finish: `uiText`, `renderUiText`, `applyUiText`, `finishDownloadsDone`, `updateFinishGate`, `openFinishPanel`, `closeFinishPanel`, `onParticipantCodeInput`, `participantFileBase`, `downloadResultsCSV`, `buildSessionLog`, `downloadSessionLog`
+- Finish: `uiText`, `renderUiText`, `applyUiText`, `finishDownloadsDone`, `updateFinishGate`, `openFinishPanel`, `closeFinishPanel`, `onParticipantCodeInput`, `participantFileBase`, `buildResultsTable`, `buildResultsFile`, `downloadResultsFile`, `buildSessionLog`
 
 **DEMO DATASETS** — `loadDemoALI`, `loadDemoTOEIC`, `mulberry32`, `showDatasetLoading`, `hideDatasetLoading`, `loadRemoteExample`, `loadRemoteSetup`
 
@@ -693,7 +692,7 @@ The documents were last checked against this exact version of the tool. The hash
 
 | File | Lines | Blob hash | Verified |
 |------|------:|-----------|----------|
-| `plew-map.html` | 4798 | `93b065400282c5e2e94fc02a2cfdad3d025c85c6` | 2026-12-16 |
+| `plew-map.html` | 4800 | `d4c7d5ca9e478daffbfed8dfccaaa9b9967f7072` | 2026-12-16 |
 
 ## 16. The participant page
 
@@ -707,7 +706,7 @@ What this repository changed, in one place. Everything is under the PARTICIPANT 
 | Click a point | `onPointClick()` → `playRowAudio()` |
 | Drag a point | `startPointDrag()`, refused when `rowLocked()`; on release `pushUndoAction()`, `logChange()`, `logSession('move')` |
 | `undo()`, `redo()` (not reachable: **Undo** button hidden, Ctrl/Cmd+Z commented out) | `undo()`, `redo()`, each ending in `logSession()` |
-| **Finish** | `openFinishPanel()`; then `downloadResultsCSV()` and `downloadSessionLog()`; then, if the setup says so, the link to the next page or the completion keyword |
+| **Finish** | `openFinishPanel()`; then `downloadResultsFile()`; then, if the setup says so, the link to the next page or the completion keyword |
 | Zoom and pan, move or minimise the legend | Unchanged ([section 11](#11-the-interface-control-by-control)) |
 
 Nothing else is reachable: the sidebar and its toggle, the plot-size buttons and the legend's snapshot options are hidden by CSS; the title and axis labels are not editable; the on-map legend is built read-only; a file dropped on the page is ignored; modifier keys on a click do nothing; there is no add-point mode.
@@ -731,18 +730,26 @@ Failure arrives either as the player's `error` event or as a rejected promise fr
 
 ### The session log and the tab's saved copy
 
-`S.session` = `{ started, participant, events, lastChange, downloads:{ results, log } }`, reset by `ingestCSV()`.
+`S.session` = `{ started, participant, events, lastChange, downloads:{ results } }`, reset by `ingestCSV()`. (A tab saved before the one-file change may also hold `downloads.log`; nothing reads it.)
 
 - `logSession(type, row, extra)` appends `{ time, type, row, item, …extra }` (`row` counts from 1; `item` is `modalTitle(row)`), sets `lastChange` for `move`, `undo` and `redo`, then `saveSession()`.
 - `saveSession()` writes to `sessionStorage` under `sessionKey()` (`SESSION_KEY_PREFIX` + `S.datasetName`): the row count, the table's fingerprint (`data`, from `S.dataFingerprint`), X and Y column names, the rows whose X or Y differ from `S.originalData` as `[index, x, y]`, and `S.session`. Storage errors are swallowed.
 - `restoreSession()` runs once after the dataset and setup load. It applies the save only if the fingerprint, the row count and the X and Y columns match, then calls `classifyColumns()` and `renderAll()`, refills the code box, and logs `reload`.
-- `sessionNeedsDownload()`: there is a `lastChange` and not both downloads happened after it. The `beforeunload` listener asks only then.
+- `sessionNeedsDownload()`: there is a `lastChange` and the results file was not downloaded after it. The `beforeunload` listener asks only then.
 
 `sessionStorage` lasts as long as the tab: a reload keeps the work, a new tab starts fresh.
 
 ### Finish
 
-`#finishOverlay` reuses the modal styles. `onParticipantCodeInput()` stores the code in `S.session.participant`; `participantFileBase()` turns it into a file-name prefix (characters other than letters, digits, `-` and `_` become `_`, at most 40). `downloadResultsCSV()` logs the download, records its time, then saves `generateCSV()` as `<code>-<name>-results.csv`. `downloadSessionLog()` does the same with `buildSessionLog()` (`{ version:1, dataset, participant, started, exported, locX, locY, events }`) as `<code>-<name>-log.json`. Each download is logged before the log is built, so the log file records its own download.
+`#finishOverlay` reuses the modal styles. `onParticipantCodeInput()` stores the code in `S.session.participant`; `participantFileBase()` turns it into a file-name prefix (characters other than letters, digits, `-` and `_` become `_`, at most 40). There is one download button. `downloadResultsFile()` logs the download, records its time, then saves `buildResultsFile()` as `<code>-<name>-results.json`:
+
+```
+{ version:2,
+  results:{ headers:[…], rows:[{ <header>:<cell>, … }, …], calib:{…} | null },
+  log:{ version:1, dataset, participant, started, exported, locX, locY, events:[…] } }
+```
+
+`buildResultsTable()` holds what `generateCSV()` writes: the headers through `displayRolePrefix()`, one object per row (cells as strings, final positions included), and `buildCalibPayload()` when the calibration is valid (`null` otherwise, where the CSV would have no calibration row). `log` is `buildSessionLog()`, unchanged from the former separate log file. The download is logged before the file is built, so the file records its own download.
 
 ### The page's wording, and what Finish leads to
 
@@ -751,17 +758,17 @@ All participant-facing wording that a study needs to change comes from the setup
 | Key | Where it shows | Default |
 |-----|----------------|---------|
 | `undo`, `finish` | The two buttons above the map (Undo is hidden) | `Undo`, `Finish` |
-| `finishTitle`, `finishText` | Title and text at the top of the Finish window | `Finish`, "Download both files and send them…" |
+| `finishTitle`, `finishText` | Title and text at the top of the Finish window | `Finish`, "Download the results file and send it…" |
 | `participantLabel`, `participantPlaceholder` | Label and empty-box hint of the code box | `Your participant code`, `for example P07` |
-| `downloadResults`, `downloadLog` | The two download buttons | `Download results (CSV)`, `Download log` |
-| `pendingText` | Below the download buttons, until both files are downloaded | empty (nothing shown) |
-| `doneText` | In its place once both are downloaded and up to date | empty (nothing shown) |
+| `downloadResults` | The download button | `Download results` |
+| `pendingText` | Below the download button, until the file is downloaded | empty (nothing shown) |
+| `doneText` | In its place once the file is downloaded and up to date | empty (nothing shown) |
 | `nextUrl`, `nextLabel` | Target and text of `{link}` | empty |
 | `keyword` | The text of `{keyword}` | empty |
 
 `applyUiText()` writes every one of these into the page through `renderUiText(el, text)`, which builds DOM nodes (no HTML is parsed): line breaks are kept (`white-space:pre-line`); `[[…]]` becomes a red `span.ui-review`, for wording still to be reviewed; `{link}` becomes `a#finishNextLink` to `nextUrl` (same tab), or a red `[link]` while `nextUrl` is empty; `{keyword}` becomes `strong.ui-keyword`, or a red `[keyword]` while `keyword` is empty. `applyUiText()` runs only when a setup file has a `ui` object; without one, the markup's English text stays.
 
-`finishDownloadsDone()` is true when both `S.session.downloads.results` and `.log` are set and `sessionNeedsDownload()` is false, that is, both files were downloaded after the last move, undo or redo. `updateFinishGate()` shows `#finishPending` or `#finishDone` accordingly (each only if its text is not empty). It runs from `applyUiText()`, `openFinishPanel()`, `logSession()` (so a new move hides the done text again) and at the end of both download functions (the download time is recorded after the download is logged). Because `S.session.downloads` is in the tab's saved copy, the state survives a reload.
+`finishDownloadsDone()` is true when `S.session.downloads.results` is set and `sessionNeedsDownload()` is false, that is, the results file was downloaded after the last move, undo or redo. `updateFinishGate()` shows `#finishPending` or `#finishDone` accordingly (each only if its text is not empty). It runs from `applyUiText()`, `openFinishPanel()`, `logSession()` (so a new move hides the done text again) and at the end of `downloadResultsFile()` (the download time is recorded after the download is logged). A setup file's leftover `downloadLog` key is ignored. Because `S.session.downloads` is in the tab's saved copy, the state survives a reload.
 
 The study pages use this for two kinds of Finish: map 1's `doneText` holds `{link}` to the same group's map 2 (`nextUrl` is relative, `../g1-map2/`, so it works in any sub-folder); map 2's holds `{keyword}`. The keyword is in the setup file, so anyone who reads the page's files can find it (finding R11 in `REVIEW-FINDINGS.md`).
 
