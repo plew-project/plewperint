@@ -4,7 +4,7 @@ A read-through of the whole repository (all 4,458 lines of `plew-map.html`, the 
 
 **Status, November 2026:** P1, B1 and B3 are fixed. P2 is partly fixed (files are fetched six at a time; fetching media on demand is still open). Each fix is guarded by checks of the same name in `tools/checks/behaviour.js`.
 
-**December 2026, this repository (plewperint):** the tool became a participant page (pre-loaded dataset, click to play, locked items, no sidebar, Finish downloads). That work added the findings R1–R7 under [Participant page](#participant-page-plewperint), and it changes how some older findings matter: B2 no longer affects participants (the legend is read-only and the filter chips are hidden), and B4 now matters for the study page (see its note).
+**December 2026, this repository (plewperint):** the tool became a participant page (pre-loaded dataset, click to play, locked items, no sidebar, Finish downloads). That work added the findings R1–R7 under [Participant page](#participant-page-plewperint) (and the study pages added R8–R14 under [Study pages](#study-pages-g1-map1--g2-map2)), and it changes how some older findings matter: B2 no longer affects participants (the legend is read-only and the filter chips are hidden), and B4 now matters for the study page (see its note).
 
 For a picture of how the pieces fit together, see the [How it works](how-it-works.html) page (also on the site at `/how-it-works/`) or the diagrams in [README.md](README.md#how-it-works).
 
@@ -33,6 +33,13 @@ For a picture of how the pieces fit together, see the [How it works](how-it-work
 | [R5](#r5-points-under-the-zoom-bar-or-legend-cannot-be-clicked) | Points under the zoom controls or the on-map legend cannot be clicked | Bug | A participant must zoom, pan or move the legend first | Small |
 | [R6](#r6-saved-work-is-matched-by-file-name-and-row-count) | Saved work in a tab is matched to the table by file name and row count only | Note | A changed CSV with the same name and size, in a tab opened before the change, gets the old moves | Small |
 | [R7](#r7-results-are-sent-by-hand) | Results reach the researcher only by the participant sending two files | Planned | Depends on participants; email delivery is planned | Medium |
+| [R8](#r8-the-tool-file-is-still-called-plew-maphtml) | The tool file could be renamed `plewperint.html` | Possible | Name only; 55 mentions in 15 files | Small |
+| [R9](#r9-long-instructions-push-the-map-down) | The study pages' long instructions push the map below the fold | Planned | Participants scroll to see the bottom row; a plan for an instructions window is written | Small |
+| [R10](#r10-two-files-per-page-four-per-participant) | Two files per page, four per participant | Planned | Options for one file listed; one JSON file recommended | Small to medium |
+| [R11](#r11-the-completion-keyword-can-be-read-from-the-pages-files) | The completion keyword can be read from the page's files | Note | A light check, not proof | — |
+| [R12](#r12-some-messages-are-english-only) | A few short messages are English only | Open | No sound, play error, download confirmations, loading messages | Small |
+| [R13](#r13-the-participant-code-is-typed-on-each-page) | The participant code is typed again on map 2 | Note | One more step for the participant | Small |
+| [R14](#r14-mock-boards-titles-showed-a-broken-character) | The mock boards' titles showed "MOCK �" | Bug | **Fixed** | Small |
 
 Suggested order for what remains: B2 (apostrophes), then on-demand media (the rest of P2), then B4 and B5.
 
@@ -280,7 +287,7 @@ Found while turning the tool into a participant page, December 2026. The checks 
 
 `content/examples/` (seven pages), `static/examples/` (about 150 files, mostly audio), `layouts/examples/list.html`, `layouts/_default/example-map.html` and the `/plew-map/` page (`content/plew-map.md`, `layouts/_default/plew-map.html`) came from maplew. Nothing links to them any more. `TESTDATA-README.md`, `plew-map-integration-guide.md` and `DATA-SOURCES.md` describe the editor or those corpora.
 
-**To delete later**, in one change: the example folders and pages, the two layouts, `/plew-map/`, and the three documents (or move them to maplew). Keep `static/examples/bozen-bolzano/` only if the test dataset should still be regenerable from it. The `SMOKE-example-*` and `LEGMIN-example-*` checks loop over `content/examples/` and will drop away by themselves; `examples-consistent` in `code-health.js` will then check only the start page. **Open.**
+**Still to delete later**, but not before the study pages have their real data (the study pages use `layouts/_default/study-map.html`, not `example-map.html`; the mock boards `/mock-old-school/` and `/mock-new-wave/` still use `example-map.html`). In one change: the example folders and pages, the two layouts, `/plew-map/`, and the three documents (or move them to maplew). Keep `static/examples/bozen-bolzano/` only if the test dataset should still be regenerable from it. The `SMOKE-example-*` and `LEGMIN-example-*` checks loop over `content/examples/` and will drop away by themselves; `examples-consistent` in `code-health.js` will then check only the start page. **Open.**
 
 ### R4. Unreachable editor code
 
@@ -301,3 +308,53 @@ The zoom controls sit over the top-right corner of the map and the on-map legend
 ### R7. Results are sent by hand
 
 The participant downloads the results CSV and the log and sends them. Planned: send both to an email address (or another collection point) from the **Finish** window. That needs a server or a form service, and decisions about consent and storage, so it was left out of this change. `buildSessionLog()` and `generateCSV()` already produce the two payloads. **Planned.**
+
+## Study pages (g1-map1 … g2-map2)
+
+Found or planned while adding the four study pages, December 2026. The checks `PART-finish-gate`, `PART-study-pairs` and `SMOKE-page-*` in `tools/checks/behaviour.js` cover the new behaviour. What has to change when the real recordings and pictures arrive is listed separately, in `STUDY-PAGES-TODO.md`.
+
+### R8. The tool file is still called `plew-map.html`
+
+The file has been adapted substantially for this study (participant page, locked items, the session log, the Finish window and its wording). Renaming it `plewperint.html` would make that clear. **Possible, not necessary.** It is named in 55 places in 15 files: the four layouts (`readFile "plew-map.html"`), `TOOL` in `tools/checks/code-health.js` and `behaviour.js` (and the `/__tool.html` mapping), `CLAUDE.md`, `AGENTS.md`, the review procedure, `CODE-MAP.md`, `README.md`, `how-it-works.html`, `content/code-map.md`, this file and the changelog. Do it in a change of its own, with `git mv` so history follows the file, then `grep -rn "plew-map\.html"` until only history entries remain; the verification stamp is unaffected (it is a hash of the content). The site address `/plew-map/` and the setup files' `plew-setup-` prefix are separate names and can stay. **Open.**
+
+### R9. Long instructions push the map down
+
+The study pages' instructions are 11 to 13 lines (English, a blank line, Japanese). At 1440 × 900 they take about 300 px above the map, and the bottom row of figures is below the fold, so the participant has to scroll. Kept as a line above the map for now, to see how it works in practice.
+
+**Plan if a window is preferred**, with the smallest change to the interface code:
+
+1. Setup: a new `ui` key `instructionsMode`, `"line"` (default, today's behaviour) or `"window"`, plus `instructionsButton` (label, for example "Instructions / 説明") and `instructionsShort` (the one line kept above the map). Pages without them stay exactly as now.
+2. Markup: one more `div.modal-overlay#instructionsOverlay` after `#finishOverlay`, reusing the modal styles, with `p.finish-text#instructionsBody` and a close button; one more button in `#participantBar`, hidden unless the mode is `"window"`.
+3. Script, under PARTICIPANT SESSION: `openInstructions()` and `closeInstructions()` (each with a `logSession('instructions')`), written into the page by `applyUiText()` with `renderUiText()`. Open it automatically after `restoreSession()` returns false (a fresh start, not a reload). Add `closeInstructions()` to the `Esc` branch of the `keydown` listener.
+4. `renderAll()` writes `instructionsShort` instead of `S.instructions` into `#instructionLine` when the mode is `"window"`.
+
+Possible conflicts: none with the map, legend or zoom bar (the overlay sits above them like the Finish window, outside the SVG, so the `SMOKE` hashes do not change). `PART-page-chrome` reads the instruction line and needs no change for `"line"` pages. Two overlays must never be open together: `openFinishPanel()` should call `closeInstructions()`. About 40 lines plus two checks. **Planned, not built.**
+
+### R10. Two files per page, four per participant
+
+Each page gives a results CSV and a JSON log, so a participant sends four files. Ways to make it one file per page, or one per participant, for reading with Python or similar:
+
+| Option | One file holds | Reading it in Python | Cost and risks |
+|---|---|---|---|
+| **A. One JSON file** (recommended) | `{ "results": { "headers": [...], "rows": [{...}, ...], "calib": {...} }, "log": { ... the current log ... } }` | `d = json.load(f)`; `pandas.DataFrame(d["results"]["rows"])` and `pandas.DataFrame(d["log"]["events"])` | Small: `buildSessionLog()` gains a `results` key built from `S.data`; one download button instead of two. Not opened by double-click in Excel. |
+| B. CSV with the log appended | The results table, then marker rows (`__PLEWMAP_EVENT__,time,type,…`) the way the calibration row is stored now | `pandas.read_csv`, then split rows on the first column | Opens in Excel, but mixes two tables with different columns; easy to mis-parse. |
+| C. A ZIP of both files | Today's two files, unchanged | `zipfile.ZipFile(f).read("…-results.csv")` | Needs a small hand-written ZIP writer (no new library is allowed in the tool, about 50 lines); some participants may not know what to do with a ZIP, or may unpack it and send the parts. |
+| D. One file per participant | Map 1's and map 2's results and logs, in one file (A's format, two entries) | As A, one level deeper | Map 2 reads map 1's work from the tab's saved copy (`sessionStorage`), which works only if the link is followed in the same tab. Map 1 must still offer its own download as a fall-back, so this sits on top of A. |
+
+Whichever is chosen, the "2 files" and "4 files" sentences on all four pages (marked in red on map 2) must change with it. **Planned, not decided.**
+
+### R11. The completion keyword can be read from the page's files
+
+The keyword is in each map-2 setup file and in the page once it is loaded (hidden until both files are downloaded). Anyone who opens the browser's developer tools or the setup file's address can read it. A page with no server cannot hide it. It works as a light check that a participant reached the end; for proof, compare the participant's uploaded log (its `download` events and times) with the keyword. A keyword per group, or changed per batch, limits sharing. **Note.**
+
+### R12. Some messages are English only
+
+The setup file's `ui` covers the buttons and the Finish window's text, but not: **No sound**, **Sound could not be played**, the download confirmations in the Finish window ("Results downloaded. Now download the log as well." and the like), the loading banner, "Could not load the dataset…", and the browser's own question when leaving the page (that one cannot be changed by any page). Adding them would mean more `ui` keys read where those messages are made (`showItemNote()` callers, `downloadResultsCSV()`, `downloadSessionLog()`, `showDatasetLoading()`). **Open.**
+
+### R13. The participant code is typed on each page
+
+The code is stored per page (with that page's saved work), so a participant types it again on map 2. Map 2 could fill it in from map 1's saved copy in the same tab, or from a shared `sessionStorage` key. **Note.**
+
+### R14. Mock boards' titles showed a broken character
+
+`tools/mock/make-mock-board.py` wrote the setup files without naming an encoding, so on Windows the `·` in "MOCK · …" was saved as a single Windows-1252 byte, which is not valid UTF-8; the page showed "MOCK � …". **Fixed, December 2026:** the byte replaced in both mock setup files, the script now writes UTF-8, and `SMOKE-page-*` fails on a title containing the replacement character.

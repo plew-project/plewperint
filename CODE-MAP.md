@@ -57,7 +57,7 @@ The script is divided by banner comments (`// ====` lines). Search for the banne
 
 | Banner | Holds what the title says | Also holds |
 |--------|---------------------------|-----------|
-| CONSTANTS & COLUMN SCHEMA | Palettes, shape list, column prefixes, name patterns, colour ramps, shape path builders | The participant page's constants (`DEFAULT_INSTRUCTIONS`, `LOCK_TRUE`, `ITEM_NOTE_MS`, `SESSION_KEY_PREFIX`) |
+| CONSTANTS & COLUMN SCHEMA | Palettes, shape list, column prefixes, name patterns, colour ramps, shape path builders | The participant page's constants (`DEFAULT_UI`, `DEFAULT_INSTRUCTIONS`, `LOCK_TRUE`, `ITEM_NOTE_MS`, `SESSION_KEY_PREFIX`) |
 | STATE | The `S` literal, `MAX_UNDO`, `ZOOM_MIN` / `ZOOM_MAX`, `mkPt()` | |
 | MAP ZOOM & PAN | Zoom, pan, plot size presets | Dragging the zoom bar and the on-map legend panel |
 | CSV PARSING | Delimiter detection, CSV and JSON parsing | |
@@ -85,8 +85,8 @@ The script runs top to bottom once. Most of it only defines functions. These par
 4. A click listener is attached to `#overlay` (placing three-point calibration markers; adding points is gone).
 5. `resize` and `beforeunload` listeners are attached to `window` (`beforeunload` asks only when `sessionNeedsDownload()`); a `keydown` listener to `document`. Under PARTICIPANT SESSION, `itemPlayer` is created with its `ended` and `error` listeners.
 6. Last lines: `restoreSectionCollapsePrefs()` reads which sidebar sections were collapsed from `localStorage` (key `SECTION_COLLAPSE_KEY`).
-7. If `window.PLEW_HUGO` is set (the page was built by Hugo), the "Example datasets" and "User guide" links in the hidden sidebar are pointed at `window.PLEW_EXAMPLES_INDEX` and `window.PLEW_GUIDE`, when those are set. The start page sets neither.
-8. If `window.PLEW_EXAMPLE` is set (the start page or an example page), `showDatasetLoading()` shows the banner, `#emptyStateText` says "Loading the dataset…", and `loadRemoteExample()` starts; when it finishes, `loadRemoteSetup()` runs if `window.PLEW_SETUP` is set, then `restoreSession()`. On failure `#emptyStateText` says "Could not load the dataset…". `hideDatasetLoading()` always runs at the end.
+7. If `window.PLEW_HUGO` is set (the page was built by Hugo), the "Example datasets" and "User guide" links in the hidden sidebar are pointed at `window.PLEW_EXAMPLES_INDEX` and `window.PLEW_GUIDE`, when those are set. The start page (`layouts/index.html`) no longer contains the tool; the study pages (`layouts/_default/study-map.html`) point both at the start page.
+8. If `window.PLEW_EXAMPLE` is set (a study page, a mock board or an example page), `showDatasetLoading()` shows the banner, `#emptyStateText` says "Loading the dataset…", and `loadRemoteExample()` starts; when it finishes, `loadRemoteSetup()` runs if `window.PLEW_SETUP` is set, then `restoreSession()`. On failure `#emptyStateText` says "Could not load the dataset…". `hideDatasetLoading()` always runs at the end.
 
 Nothing is drawn until a table and a background exist. Opening the file directly therefore shows the empty state, whose text explains that the page must be opened through its web link.
 
@@ -131,7 +131,8 @@ Declared once under the STATE banner. Grouped here by purpose.
 | `S.filters` | `{ header: { value: true/false } }` for the current categorical encoding columns only | `syncFilters()`, `setFilter()`, `setFilterAll()` |
 | `S.speakerFilter` | `{ multiOnly, selected:Set }` | The speaker panel functions |
 | `S.labels` | `{ title, xAxis, yAxis, mode }`, mode is `attached` or `fixed` | `applyVisualizationConfig()`; `commitLabelEdit()` and `onLabelsModeChange()` are no longer reachable (the labels are not editable) |
-| `S.instructions` | The participant instruction line; `''` means `DEFAULT_INSTRUCTIONS` | `applyVisualizationConfig()` (setup field `instructions`); shown by `renderAll()` |
+| `S.instructions` | The participant instruction line; `''` means `DEFAULT_INSTRUCTIONS`. Line breaks in it are shown (`white-space:pre-line`) | `applyVisualizationConfig()` (setup field `instructions`); shown by `renderAll()` |
+| `S.ui` | The participant page's wording and Finish settings from the setup field `ui`; a missing key falls back to `DEFAULT_UI` ([section 16](#16-the-participant-page)) | `applyVisualizationConfig()`; read through `uiText()`; saved by `buildVisualizationConfig()` |
 
 **Background and media**
 
@@ -184,6 +185,7 @@ Declared once under the STATE banner. Grouped here by purpose.
 | `panState`, `mapDidPan` | Map pan in progress; whether the last mouse-down turned into a pan (suppresses the click that follows) |
 | `zoomBarDrag`, `legendPanelDrag` | Panel drags in progress |
 | `zoomRerenderRAF` | Pending animation-frame id for the redraw after a zoom step |
+| `DEFAULT_UI` | The participant page's English wording (buttons, Finish window) and empty Finish settings; the setup file's `ui` overrides any key |
 | `DEFAULT_INSTRUCTIONS` | The instruction line shown when the setup file has none |
 | `LOCK_TRUE` | The `lock::` cell values that mean locked: `true`, `yes`, `1`, `x`, any case |
 | `ITEM_NOTE_MS` | How long a "No sound" note stays (2,000 ms) |
@@ -344,7 +346,9 @@ applyVisualizationConfig
 ├─ S.enc ← cfg.enc → populateEncSelectors → onEncChange
 ├─ S.filters, S.speakerFilter
 ├─ applyDisplaySnapshot → onDisplayChange
-├─ S.instructions (if cfg.instructions is a string), S.labels
+├─ S.instructions (if cfg.instructions is a string)
+├─ S.ui (if cfg.ui is an object) → applyUiText → renderUiText …, updateFinishGate
+├─ S.labels
 ├─ switchBasemap(cfg.activeBasemapId)
 └─ renderColumnRoles, renderAll
 ```
@@ -554,7 +558,7 @@ On the plot:
 | Click a point | `onPointClick()` → `playRowAudio()` |
 | Drag a point (not locked) | `startPointDrag()` |
 | **Undo** (map header) | `undo()` |
-| **Finish** (map header) | `openFinishPanel()`; in the window: `onParticipantCodeInput()`, `downloadResultsCSV()`, `downloadSessionLog()`, `closeFinishPanel()` |
+| **Finish** (map header) | `openFinishPanel()` → `updateFinishGate()`; in the window: `onParticipantCodeInput()`, `downloadResultsCSV()`, `downloadSessionLog()`, `closeFinishPanel()`, and the next-page link when the setup gives one |
 
 Keyboard (the `keydown` listener under TOOLTIP & MODAL): `Esc` closes the record modal and the Finish window; `Ctrl/Cmd+Z` undo; `Ctrl/Cmd+Shift+Z` redo. Ignored while typing in a field, except `Esc`. The `B` shortcut for the sidebar is gone.
 
@@ -585,8 +589,12 @@ Keyboard (the `keydown` listener under TOOLTIP & MODAL): `Esc` closes the record
 | `plew-map.html` | The tool. Works opened directly from disk. |
 | `how-it-works.html` | Standalone explainer page; names functions in its internals map. |
 | `hugo.toml` | Site config. `baseURL` is overridden by the deploy workflow. |
-| `layouts/index.html` | The participant start page at `/`: reads `plew-map.html` and inserts a script after `<body>` that sets `PLEW_HUGO`, and `PLEW_EXAMPLE` and `PLEW_SETUP` from the `manifest` and `setup` front matter of `content/_index.md`. |
-| `content/_index.md` | Names the start page's dataset: `manifest` and `setup`, relative to `static/`. |
+| `layouts/index.html` | The start page at `/`: a plain page that shows only "Plewperint". It does not contain the tool, loads no dataset and has no links, so a participant cannot reach the other study pages from it. |
+| `content/_index.md` | The start page's front matter: a title only. It must not name a `manifest` (`code-health.js` checks). |
+| `layouts/_default/study-map.html` | The study pages: reads `plew-map.html` and inserts a script after `<body>` that sets `PLEW_HUGO`, and `PLEW_EXAMPLE` and `PLEW_SETUP` from the page's `manifest` and `setup`. Unlike `example-map.html` it puts no example or guide links into the hidden sidebar: it points both of the sidebar's links at the start page. |
+| `content/g1-map1.md`, `g1-map2.md`, `g2-map1.md`, `g2-map2.md` | The four study pages (`/g1-map1/` …): group 1 or 2, map 1 or 2. Each names its folder under `static/`. |
+| `static/g1-map1/` … `static/g2-map2/` | Each study page's data: `<page>.csv`, `<page>-board.png` and its `.calib.txt`, the sounds, `manifest.json` and `plew-setup-<page>.json` (with `instructions` and `ui`). Mock copies for now: g1-map1 and g2-map2 hold the same data (old-school mock), g1-map2 and g2-map1 the same (new-wave mock), under their own file names. What to replace when the real files arrive: `STUDY-PAGES-TODO.md`. |
+| `content/mock-old-school.md`, `content/mock-new-wave.md`, `static/mock/` | The two mock boards the study pages were copied from (`/mock-old-school/`, `/mock-new-wave/`), made by `tools/mock/make-mock-board.py`. Not linked. |
 | `static/dataset/` | The test study dataset: `study.csv` (40 rows from `static/examples/bozen-bolzano/`, 5 locked through `lock::locked`, audio in `med::audio`), `plew-setup-study.json` (the Bozen-Bolzano setup plus `instructions`), `manifest.json`. |
 | `layouts/_default/plew-map.html` | Serves the tool at `/plew-map/`, with no dataset: shows "No dataset loaded". Not linked. |
 | `layouts/_default/example-map.html` | Example pages: `PLEW_EXAMPLE` (from the page's `manifest`) and `PLEW_SETUP` (from `setup`). The examples are no longer linked and are due to be deleted. |
@@ -599,7 +607,7 @@ Keyboard (the `keydown` listener under TOOLTIP & MODAL): `Esc` closes the record
 | `tools/code-userguide-review.md` | The review procedure to follow after any change. |
 | `tools/checks/code-health.js` | Static checks: script parses, no orphans, handlers and ids exist, this document matches the code. |
 | `tools/checks/behaviour.js` | Browser tests: every example, both demos, the participant page (`PART-*`), and break tests for past fixes. |
-| `tools/checks/links.js` | Link check on a built site; also checks that the sidebar is hidden and that the start page loads its dataset. |
+| `tools/checks/links.js` | Link check on a built site; also checks that the sidebar is hidden, that every study page loads its dataset, and that the start page shows only "Plewperint" with no links. |
 | `CLAUDE.md`, `AGENTS.md` | Tell AI coding tools to follow the review procedure. |
 | `REVIEW-FINDINGS.md` | Known slow spots and bugs, with status. |
 
@@ -664,7 +672,7 @@ Every function in `plew-map.html`, grouped by the banner it sits under, in sourc
 - locks: `lockColumn`, `rowLocked`, `lockGlyph`
 - playback: `rowAudioUrl`, `playRowAudio`, `stopRowAudio`, `markPlaying`, `showItemNote`
 - the log and the tab's saved copy: `logSession`, `sessionKey`, `saveSession`, `restoreSession`, `sessionNeedsDownload`
-- Finish: `openFinishPanel`, `closeFinishPanel`, `onParticipantCodeInput`, `participantFileBase`, `downloadResultsCSV`, `buildSessionLog`, `downloadSessionLog`
+- Finish: `uiText`, `renderUiText`, `applyUiText`, `finishDownloadsDone`, `updateFinishGate`, `openFinishPanel`, `closeFinishPanel`, `onParticipantCodeInput`, `participantFileBase`, `downloadResultsCSV`, `buildSessionLog`, `downloadSessionLog`
 
 **DEMO DATASETS** — `loadDemoALI`, `loadDemoTOEIC`, `mulberry32`, `showDatasetLoading`, `hideDatasetLoading`, `loadRemoteExample`, `loadRemoteSetup`
 
@@ -682,7 +690,7 @@ The documents were last checked against this exact version of the tool. The hash
 
 | File | Lines | Blob hash | Verified |
 |------|------:|-----------|----------|
-| `plew-map.html` | 4710 | `9860e877c5f1733894b30c7b0271babcf1bf15c3` | 2026-12-15 |
+| `plew-map.html` | 4784 | `a40e897ef0f3ffc9656cc33e5bfc94ff8d755365` | 2026-12-16 |
 
 ## 16. The participant page
 
@@ -692,11 +700,11 @@ What this repository changed, in one place. Everything is under the PARTICIPANT 
 
 | Action | Path |
 |--------|------|
-| Open the link | `layouts/index.html` sets `PLEW_EXAMPLE` and `PLEW_SETUP` → `loadRemoteExample()` → `loadRemoteSetup()` → `restoreSession()` ([5.7](#57-an-example-page-loads-loadremoteexamplemanifesturl)) |
+| Open the link | `layouts/_default/study-map.html` sets `PLEW_EXAMPLE` and `PLEW_SETUP` → `loadRemoteExample()` → `loadRemoteSetup()` → `restoreSession()` ([5.7](#57-an-example-page-loads-loadremoteexamplemanifesturl)) |
 | Click a point | `onPointClick()` → `playRowAudio()` |
 | Drag a point | `startPointDrag()`, refused when `rowLocked()`; on release `pushUndoAction()`, `logChange()`, `logSession('move')` |
 | **Undo**, Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z | `undo()`, `redo()`, each ending in `logSession()` |
-| **Finish** | `openFinishPanel()`; then `downloadResultsCSV()` and `downloadSessionLog()` |
+| **Finish** | `openFinishPanel()`; then `downloadResultsCSV()` and `downloadSessionLog()`; then, if the setup says so, the link to the next page or the completion keyword |
 | Zoom and pan, move or minimise the legend | Unchanged ([section 11](#11-the-interface-control-by-control)) |
 
 Nothing else is reachable: the sidebar and its toggle, the plot-size buttons and the legend's snapshot options are hidden by CSS; the title and axis labels are not editable; the on-map legend is built read-only; a file dropped on the page is ignored; modifier keys on a click do nothing; there is no add-point mode.
@@ -732,6 +740,27 @@ Failure arrives either as the player's `error` event or as a rejected promise fr
 ### Finish
 
 `#finishOverlay` reuses the modal styles. `onParticipantCodeInput()` stores the code in `S.session.participant`; `participantFileBase()` turns it into a file-name prefix (characters other than letters, digits, `-` and `_` become `_`, at most 40). `downloadResultsCSV()` logs the download, records its time, then saves `generateCSV()` as `<code>-<name>-results.csv`. `downloadSessionLog()` does the same with `buildSessionLog()` (`{ version:1, dataset, participant, started, exported, locX, locY, events }`) as `<code>-<name>-log.json`. Each download is logged before the log is built, so the log file records its own download.
+
+### The page's wording, and what Finish leads to
+
+All participant-facing wording that a study needs to change comes from the setup file's `ui` object, stored in `S.ui`. `uiText(key)` returns `S.ui[key]` when it is a string, else `DEFAULT_UI[key]`. Keys:
+
+| Key | Where it shows | Default |
+|-----|----------------|---------|
+| `undo`, `finish` | The two buttons above the map | `Undo`, `Finish` |
+| `finishTitle`, `finishText` | Title and text at the top of the Finish window | `Finish`, "Download both files and send them…" |
+| `participantLabel`, `participantPlaceholder` | Label and empty-box hint of the code box | `Your participant code`, `for example P07` |
+| `downloadResults`, `downloadLog` | The two download buttons | `Download results (CSV)`, `Download log` |
+| `pendingText` | Below the download buttons, until both files are downloaded | empty (nothing shown) |
+| `doneText` | In its place once both are downloaded and up to date | empty (nothing shown) |
+| `nextUrl`, `nextLabel` | Target and text of `{link}` | empty |
+| `keyword` | The text of `{keyword}` | empty |
+
+`applyUiText()` writes every one of these into the page through `renderUiText(el, text)`, which builds DOM nodes (no HTML is parsed): line breaks are kept (`white-space:pre-line`); `[[…]]` becomes a red `span.ui-review`, for wording still to be reviewed; `{link}` becomes `a#finishNextLink` to `nextUrl` (same tab), or a red `[link]` while `nextUrl` is empty; `{keyword}` becomes `strong.ui-keyword`, or a red `[keyword]` while `keyword` is empty. `applyUiText()` runs only when a setup file has a `ui` object; without one, the markup's English text stays.
+
+`finishDownloadsDone()` is true when both `S.session.downloads.results` and `.log` are set and `sessionNeedsDownload()` is false, that is, both files were downloaded after the last move, undo or redo. `updateFinishGate()` shows `#finishPending` or `#finishDone` accordingly (each only if its text is not empty). It runs from `applyUiText()`, `openFinishPanel()`, `logSession()` (so a new move hides the done text again) and at the end of both download functions (the download time is recorded after the download is logged). Because `S.session.downloads` is in the tab's saved copy, the state survives a reload.
+
+The study pages use this for two kinds of Finish: map 1's `doneText` holds `{link}` to the same group's map 2 (`nextUrl` is relative, `../g1-map2/`, so it works in any sub-folder); map 2's holds `{keyword}`. The keyword is in the setup file, so anyone who reads the page's files can find it (finding R11 in `REVIEW-FINDINGS.md`).
 
 ### What is still in the file but unreachable
 

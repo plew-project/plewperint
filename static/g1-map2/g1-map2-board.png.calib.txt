@@ -1,0 +1,7 @@
+# plew-map calibration for g1-map2-board.png
+# size: 1500x960 px
+L (left):  0
+R (right): 1500
+T (top):   0
+B (bottom): 960
+Mercator Y: OFF

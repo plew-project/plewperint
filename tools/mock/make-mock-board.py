@@ -285,7 +285,8 @@ def build_board(kind, items, data, rng):
     files = [csv, png, f'{png}.calib.txt'] + sorted(r['med::audio'] for r in rows)
     (folder / 'manifest.json').write_text(json.dumps({'files': files}, indent=2) + '\n')
     (folder / f'plew-setup-{kind}.json').write_text(json.dumps(setup(kind, headers), indent=2,
-                                                               ensure_ascii=False) + '\n')
+                                                               ensure_ascii=False) + '\n',
+                                                               encoding='utf-8')
 
 
 def setup(kind, headers):

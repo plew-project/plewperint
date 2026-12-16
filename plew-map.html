@@ -240,16 +240,22 @@ input[type=checkbox], input[type=radio] { accent-color:#4ecdc4; }
 .pt-shape.locked { cursor:pointer; }
 .pt-shape.playing { stroke:#ffd166 !important; stroke-width:3px; stroke-opacity:1; vector-effect:non-scaling-stroke; }
 .pt-lock { pointer-events:none; }
-.instruction-line { font-size:0.95rem; color:#cfd6dd; max-width:900px; line-height:1.4; }
+.instruction-line { font-size:0.95rem; color:#cfd6dd; max-width:900px; line-height:1.4; white-space:pre-line; }
 .map-header { align-items:center; justify-content:space-between; flex-wrap:nowrap; }
 .participant-bar { display:flex; gap:6px; flex-shrink:0; }
-.participant-bar .btn { width:auto; padding:7px 14px; font-size:0.85rem; }
+.participant-bar .btn { width:auto; padding:7px 14px; font-size:0.85rem; white-space:pre-line; }
 .item-note { position:absolute; z-index:6; pointer-events:none; background:#1a1f26; color:#ffd166; border:1px solid #ffd166; border-radius:6px; padding:3px 8px; font-size:0.78rem; white-space:nowrap; }
 #finishOverlay .modal { max-width:440px; }
 #finishOverlay .btn-row { display:flex; flex-direction:column; gap:8px; }
 #finishOverlay .hint { font-size:0.85rem; }
 #finishOverlay label { display:block; font-size:0.8rem; color:#b8c2cc; margin:14px 0 4px; }
-#finishOverlay .btn { font-size:0.85rem; padding:9px 12px; }
+#finishOverlay .btn { font-size:0.85rem; padding:9px 12px; white-space:pre-line; }
+#finishOverlay .modal { max-height:90vh; overflow-y:auto; }
+#finishOverlay .finish-text { white-space:pre-line; line-height:1.45; margin:8px 0 0; }
+#finishOverlay label { white-space:pre-line; }
+.ui-review { color:#ff6b6b; font-weight:600; }
+.ui-keyword { color:#ffd166; font-size:1.1rem; letter-spacing:0.04em; }
+#finishOverlay a { color:#4ecdc4; }
 .map-stage.point-dragging { cursor:grabbing; }
 .map-stage.point-dragging .pt-shape:not(.dragging) { opacity:0.45; }
 .map-stage.adding { cursor:crosshair; }
@@ -669,16 +675,18 @@ input[type=checkbox], input[type=radio] { accent-color:#4ecdc4; }
       <h3 id="finishTitle">Finish</h3>
       <div class="modal-head-actions"><button class="modal-close" onclick="closeFinishPanel()">×</button></div>
     </div>
-    <p class="hint">Download both files and send them to the researcher. You can close this window and keep working; download again when you are done.</p>
+    <p class="hint finish-text" id="finishText">Download both files and send them to the researcher. You can close this window and keep working; download again when you are done.</p>
     <div class="field">
-      <label for="participantCode">Your participant code</label>
+      <label for="participantCode" id="participantCodeLabel">Your participant code</label>
       <input type="text" id="participantCode" autocomplete="off" placeholder="for example P07" oninput="onParticipantCodeInput()">
     </div>
     <div class="btn-row">
-      <button type="button" class="btn primary" onclick="downloadResultsCSV()">Download results (CSV)</button>
-      <button type="button" class="btn primary" onclick="downloadSessionLog()">Download log</button>
+      <button type="button" class="btn primary" id="downloadResultsBtn" onclick="downloadResultsCSV()">Download results (CSV)</button>
+      <button type="button" class="btn primary" id="downloadLogBtn" onclick="downloadSessionLog()">Download log</button>
     </div>
     <div class="status" id="finishStatus"></div>
+    <p class="finish-text" id="finishPending" style="display:none;"></p>
+    <p class="finish-text" id="finishDone" style="display:none;"></p>
   </div>
 </div>
 
@@ -731,6 +739,14 @@ const MEDIA_URL_PATTERNS = [
 ];
 const MEDIA_TYPE_HINTS = { audio:'audio',sound:'audio',track:'audio', image:'image',img:'image',photo:'image',picture:'image',thumbnail:'image',thumb:'image',poster:'image', video:'video',clip:'video', media:'auto' };
 // Participant page
+// Participant-page wording. The setup file's "ui" object overrides any of these (see applyUiText()).
+const DEFAULT_UI = {
+  undo:'Undo', finish:'Finish', finishTitle:'Finish',
+  finishText:'Download both files and send them to the researcher. You can close this window and keep working; download again when you are done.',
+  participantLabel:'Your participant code', participantPlaceholder:'for example P07',
+  downloadResults:'Download results (CSV)', downloadLog:'Download log',
+  pendingText:'', doneText:'', nextUrl:'', nextLabel:'', keyword:''
+};
 const DEFAULT_INSTRUCTIONS = "Click an item to hear it. Drag items to where you think they belong. Press Finish when you're done.";
 const LOCK_TRUE = /^(true|yes|1|x)$/i;          // lock:: cell values that mean "locked"
 const ITEM_NOTE_MS = 2000;                       // how long "No sound" stays beside an item
@@ -778,6 +794,7 @@ const S = {
   columnRecordOrder:[],
   labels:{ title:'', xAxis:'', yAxis:'', mode:'attached' },
   instructions:'',                        // participant instruction line; '' means DEFAULT_INSTRUCTIONS
+  ui:{},                                  // participant-page wording from the setup file; missing keys fall back to DEFAULT_UI
   playingIndex:null,                      // _index of the row whose sound is playing
   session:{ started:null, participant:'', events:[], lastChange:null, downloads:{} }   // participant log; see PARTICIPANT SESSION
 };
@@ -1437,7 +1454,8 @@ function buildVisualizationConfig(){
     columnRecordOrder: S.columnRecordOrder,
     activeBasemapId: S.activeBasemapId,
     labels: JSON.parse(JSON.stringify(S.labels)),
-    instructions: S.instructions
+    instructions: S.instructions,
+    ui: JSON.parse(JSON.stringify(S.ui))
   };
 }
 function downloadVisualizationConfig(){
@@ -1490,6 +1508,7 @@ function applyVisualizationConfig(cfg){
   }
   applyDisplaySnapshot(cfg.display);
   if (typeof cfg.instructions === 'string') S.instructions = cfg.instructions;
+  if (cfg.ui && typeof cfg.ui === 'object'){ S.ui = cfg.ui; applyUiText(); }
   if (cfg.labels){
     S.labels.title = cfg.labels.title || '';
     S.labels.xAxis = cfg.labels.xAxis || '';
@@ -4450,6 +4469,7 @@ function logSession(type, row, extra){
   S.session.events.push(ev);
   if (type === 'move' || type === 'undo' || type === 'redo') S.session.lastChange = ev.time;
   saveSession();
+  updateFinishGate();
 }
 function sessionKey(){
   return SESSION_KEY_PREFIX + (S.datasetName || 'dataset');
@@ -4485,7 +4505,59 @@ function sessionNeedsDownload(){
   const s = S.session, d = s.downloads || {};
   return !!s.lastChange && !(d.results >= s.lastChange && d.log >= s.lastChange);
 }
+function uiText(key){
+  const v = S.ui[key];
+  return typeof v === 'string' ? v : DEFAULT_UI[key];
+}
+// Writes setup text into an element. [[…]] marks text still to be reviewed (shown in red);
+// {link} becomes a link to ui.nextUrl and {keyword} the completion keyword (red placeholders while unset).
+function renderUiText(el, text){
+  el.textContent = '';
+  const review = (t)=>{ const s = document.createElement('span'); s.className = 'ui-review'; s.textContent = t; return s; };
+  String(text).split(/\[\[([\s\S]*?)\]\]/).forEach((seg, i)=>{
+    const host = i % 2 ? el.appendChild(Object.assign(document.createElement('span'), { className:'ui-review' })) : el;
+    seg.split(/\{(link|keyword)\}/).forEach((part, j)=>{
+      if (j % 2 === 0){ if (part) host.appendChild(document.createTextNode(part)); return; }
+      if (part === 'link'){
+        const url = uiText('nextUrl');
+        if (!url) return host.appendChild(review('[link]'));
+        const a = document.createElement('a');
+        a.href = url; a.id = 'finishNextLink'; a.textContent = uiText('nextLabel') || a.href;
+        host.appendChild(a);
+      } else {
+        const k = uiText('keyword');
+        if (!k) return host.appendChild(review('[keyword]'));
+        const b = document.createElement('strong'); b.className = 'ui-keyword'; b.textContent = k;
+        host.appendChild(b);
+      }
+    });
+  });
+}
+function applyUiText(){
+  renderUiText(document.getElementById('participantUndoBtn'), uiText('undo'));
+  renderUiText(document.getElementById('finishBtn'), uiText('finish'));
+  renderUiText(document.getElementById('finishTitle'), uiText('finishTitle'));
+  renderUiText(document.getElementById('finishText'), uiText('finishText'));
+  renderUiText(document.getElementById('participantCodeLabel'), uiText('participantLabel'));
+  document.getElementById('participantCode').placeholder = uiText('participantPlaceholder');
+  renderUiText(document.getElementById('downloadResultsBtn'), uiText('downloadResults'));
+  renderUiText(document.getElementById('downloadLogBtn'), uiText('downloadLog'));
+  renderUiText(document.getElementById('finishPending'), uiText('pendingText'));
+  renderUiText(document.getElementById('finishDone'), uiText('doneText'));
+  updateFinishGate();
+}
+// Both files downloaded, and neither out of date: the "done" text (next link or keyword) is shown instead of the "pending" one.
+function finishDownloadsDone(){
+  const d = S.session.downloads || {};
+  return !!(d.results && d.log) && !sessionNeedsDownload();
+}
+function updateFinishGate(){
+  const done = finishDownloadsDone();
+  document.getElementById('finishPending').style.display = !done && uiText('pendingText') ? '' : 'none';
+  document.getElementById('finishDone').style.display = done && uiText('doneText') ? '' : 'none';
+}
 function openFinishPanel(){
+  updateFinishGate();
   document.getElementById('finishOverlay').classList.add('active');
   document.getElementById('participantCode').focus();
 }
@@ -4508,6 +4580,7 @@ function downloadResultsCSV(){
   saveSession();
   triggerDownload('data:text/csv;charset=utf-8,' + encodeURIComponent(generateCSV()), participantFileBase() + '-results.csv');
   setStatus('finishStatus', 'ok', 'Results downloaded.' + (sessionNeedsDownload() ? ' Now download the log as well.' : ''));
+  updateFinishGate();
 }
 function buildSessionLog(){
   return {
@@ -4528,6 +4601,7 @@ function downloadSessionLog(){
   triggerDownload('data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(buildSessionLog(), null, 2)),
                   participantFileBase() + '-log.json');
   setStatus('finishStatus', 'ok', 'Log downloaded.' + (sessionNeedsDownload() ? ' Now download the results as well.' : ''));
+  updateFinishGate();
 }
 
 // ============================================================

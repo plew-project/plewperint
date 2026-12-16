@@ -165,11 +165,11 @@ td:first-child { color:var(--fg); }
     <div class="step-panels">
       <div class="step-panel active" id="step-1" role="tabpanel" aria-labelledby="tab-1">
         <h3>1 · Open the link</h3>
-        <p>The participant opens the study's web address. The page loads the dataset named in <code>content/_index.md</code>, with its look already set. There is no sidebar, no drop zone and nothing to set up.</p>
+        <p>The participant opens their study page's web address, for example <code>/g1-map1/</code>. The page loads the dataset that its file in <code>content/</code> names, with its look already set. There is no sidebar, no drop zone and nothing to set up.</p>
         <div class="cols3">
-          <div><h4>The participant sees</h4><ul><li>One instruction line above the map.</li><li>The items on the background, with a legend.</li><li><b>Undo</b> and <b>Finish</b> at the top right.</li></ul></div>
-          <div><h4>Maplew does</h4><ul><li>Fetches the table and the setup file that the start page names.</li><li>Applies the setup: axes, calibration, colours, shapes, labels.</li><li>Restores earlier moves if this browser tab was reloaded.</li></ul></div>
-          <div><h4>Good to know</h4><ul><li>The page must be opened through its web address. Opened straight from a computer's disk, the browser does not let it read its dataset, and the page says so.</li><li>Scroll to zoom and drag the background to pan. Neither changes the data.</li></ul></div>
+          <div><h4>The participant sees</h4><ul><li>The instructions above the map: one line, or several lines in several languages.</li><li>The items on the background, with a legend.</li><li><b>Undo</b> and <b>Finish</b> at the top right.</li></ul></div>
+          <div><h4>Maplew does</h4><ul><li>Fetches the table and the setup file that the page names.</li><li>Applies the setup: axes, calibration, colours, shapes, labels.</li><li>Restores earlier moves if this browser tab was reloaded.</li></ul></div>
+          <div><h4>Good to know</h4><ul><li>The start page (<code>/</code>) shows only the word Plewperint, with no links. Each participant gets the address of their own page.</li><li>The page must be opened through its web address. Opened straight from a computer's disk, the browser does not let it read its dataset, and the page says so.</li><li>Scroll to zoom and drag the background to pan. Neither changes the data.</li></ul></div>
         </div>
       </div>
 
@@ -198,7 +198,7 @@ td:first-child { color:var(--fg); }
         <p><b>Finish</b> opens a small window with a box for the participant code and two download buttons.</p>
         <div class="cols3">
           <div><h4>The participant does</h4><ul><li>Types their participant code.</li><li>Presses <b>Download results (CSV)</b> and <b>Download log</b>.</li><li>Sends both files to the researcher.</li></ul></div>
-          <div><h4>Maplew does</h4><ul><li>Names both files after the code, for example <code>P07-study-results.csv</code> and <code>P07-study-log.json</code>.</li><li>Writes the final positions, with the calibration row, into the CSV.</li></ul></div>
+          <div><h4>Maplew does</h4><ul><li>Names both files after the code and the page, for example <code>P07-g1-map1-results.csv</code> and <code>P07-g1-map1-log.json</code>.</li><li>Once both files are downloaded, shows what the setup file says comes next: on a map-1 page the link to map 2, on a map-2 page the completion keyword. A later move hides it again until both files are downloaded again.</li><li>Writes the final positions, with the calibration row, into the CSV.</li></ul></div>
           <div><h4>Good to know</h4><ul><li>The window can be closed and the work continued; download again at the end.</li><li>Leaving the page with moves that are not yet in both downloads asks first.</li></ul></div>
         </div>
       </div>
@@ -210,9 +210,9 @@ td:first-child { color:var(--fg); }
     <p>For the researcher. The look of the plot (axes, calibration, colours, shapes, legend, labels) is prepared in the full Maplew editor, which lives in the original maplew repository, and saved there with <b>Export setup</b>. This repository only serves the result.</p>
     <ol class="order">
       <li><strong>Prepare the CSV</strong>One row per item, with <code>loc::</code> X and Y columns, a <code>med::audio</code> column naming each sound, and a <code>lock::</code> column for items that must stay where they are.</li>
-      <li><strong>Prepare the setup file</strong>Load the CSV into the full editor, set the look, press <b>Export setup</b>. Optionally add an <code>"instructions"</code> line to the JSON.</li>
-      <li><strong>Put the files in the repository</strong>The CSV, the setup file and a <code>manifest.json</code> go in a folder under <code>static/</code>, such as <code>static/dataset/</code>. The manifest lists the CSV, and any background image or sound files kept in that folder.</li>
-      <li><strong>Point the start page at them</strong>Change the <code>manifest</code> and <code>setup</code> lines in <code>content/_index.md</code>.</li>
+      <li><strong>Prepare the setup file</strong>Load the CSV into the full editor, set the look, press <b>Export setup</b>. Optionally add an <code>"instructions"</code> line, and a <code>"ui"</code> section for the button labels and the Finish window's text, to the JSON.</li>
+      <li><strong>Put the files in the repository</strong>The CSV, the setup file and a <code>manifest.json</code> go in a folder under <code>static/</code>, such as <code>static/g1-map1/</code>. The manifest lists the CSV, and any background image or sound files kept in that folder.</li>
+      <li><strong>Make a page for them</strong>Copy a study page's file, such as <code>content/g1-map1.md</code>, under a new name and change its <code>manifest</code> and <code>setup</code> lines.</li>
     </ol>
   </section>
 
@@ -221,11 +221,11 @@ td:first-child { color:var(--fg); }
     <div class="table-scroll"><table>
       <thead><tr><th>File</th><th>What it is for</th><th>Where it lives</th></tr></thead>
       <tbody>
-        <tr><td><code>study.csv</code></td><td>The items: one row is one item.</td><td><code>static/dataset/</code></td></tr>
-        <tr><td><code>plew-setup-study.json</code></td><td>The look, made with <b>Export setup</b> in the full editor, plus the instruction line.</td><td><code>static/dataset/</code></td></tr>
-        <tr><td><code>manifest.json</code></td><td>The files the page fetches: the CSV, and any background image or sound files kept in the folder.</td><td><code>static/dataset/</code></td></tr>
-        <tr><td>Sound files</td><td>Played on click. A full <code>https://</code> link in the CSV, or a file in the folder that the manifest lists.</td><td>The web, or <code>static/dataset/</code></td></tr>
-        <tr><td><code>content/_index.md</code></td><td>Names the manifest and the setup file of the start page.</td><td><code>content/</code></td></tr>
+        <tr><td><code>g1-map1.csv</code></td><td>The items: one row is one item. Each study page has its own, named after the page.</td><td><code>static/g1-map1/</code></td></tr>
+        <tr><td><code>plew-setup-g1-map1.json</code></td><td>The look, made with <b>Export setup</b> in the full editor, plus the instructions and the page's wording (<code>ui</code>).</td><td><code>static/g1-map1/</code></td></tr>
+        <tr><td><code>manifest.json</code></td><td>The files the page fetches: the CSV, and any background image or sound files kept in the folder.</td><td><code>static/g1-map1/</code></td></tr>
+        <tr><td>Sound files</td><td>Played on click. A full <code>https://</code> link in the CSV, or a file in the folder that the manifest lists.</td><td>The web, or <code>static/g1-map1/</code></td></tr>
+        <tr><td><code>g1-map1.md</code></td><td>The page <code>/g1-map1/</code>: names the manifest and the setup file.</td><td><code>content/</code></td></tr>
       </tbody>
     </table></div>
 
@@ -357,14 +357,14 @@ td:first-child { color:var(--fg); }
     <li><b>Legend categories are more than the data.</b> <code>legendCategories(col)</code> merges the column's unique values with any value that has a custom colour, size or shape, so an override survives when its last row is filtered or edited away.</li>
     <li><b>Zoom is a CSS transform on <code>#mapZoomWrap</code>.</b> The SVG's <code>viewBox</code> is always the image's pixel size, so point coordinates are image pixels at every zoom level.</li>
     <li><b>Two transforms, both invertible.</b> <code>dataToPixel()</code> draws; <code>pixelToData()</code> turns a drag or a click back into data values. Both pass Y through <code>projY()</code> / <code>invProjY()</code> when Mercator is on.</li>
-    <li><b>The Hugo site adds nothing to the app.</b> Each layout reads <code>plew-map.html</code> and inserts one <code>&lt;script&gt;</code> after <code>&lt;body&gt;</code> that sets <code>window.PLEW_HUGO</code>, and on the start page and example pages <code>window.PLEW_EXAMPLE</code> (the manifest URL) and <code>window.PLEW_SETUP</code>. The last lines of the app's script act on those.</li>
+    <li><b>The Hugo site adds nothing to the app.</b> Each layout reads <code>plew-map.html</code> and inserts one <code>&lt;script&gt;</code> after <code>&lt;body&gt;</code> that sets <code>window.PLEW_HUGO</code>, and on the study pages and example pages <code>window.PLEW_EXAMPLE</code> (the manifest URL) and <code>window.PLEW_SETUP</code>. The last lines of the app's script act on those.</li>
   </ul>
 
   <h3>How the study page loads</h3>
   <div class="table-scroll"><table>
     <thead><tr><th>Step</th><th>Where</th><th>What happens</th></tr></thead>
     <tbody>
-      <tr><td>1</td><td><code>content/_index.md</code> (start page) or <code>content/examples/&lt;name&gt;.md</code></td><td>Front matter names a <code>manifest</code> and optionally a <code>setup</code>.</td></tr>
+      <tr><td>1</td><td><code>content/g1-map1.md</code> (a study page) or <code>content/examples/&lt;name&gt;.md</code></td><td>Front matter names a <code>manifest</code> and optionally a <code>setup</code>.</td></tr>
       <tr><td>2</td><td><code>layouts/index.html</code> or <code>layouts/_default/example-map.html</code></td><td>Hugo inlines <code>plew-map.html</code> and sets <code>PLEW_EXAMPLE</code> and <code>PLEW_SETUP</code>.</td></tr>
       <tr><td>3</td><td><code>loadRemoteExample</code></td><td>Fetches the manifest, then every file it lists, six at a time, and wraps each as a <code>File</code> in manifest order.</td></tr>
       <tr><td>4</td><td><code>handleFiles</code></td><td>The same path as a manual drop. If no image arrived, <code>useBlankFrame()</code> supplies one.</td></tr>
@@ -415,7 +415,7 @@ td:first-child { color:var(--fg); }
   var NODES = {
     drop: ['Drop zone and pickers', 'Every way of handing over files ends in handleFiles(). On the participant page the drop zone and the pickers sit in the hidden sidebar and a file dropped on the page is ignored, so the only caller is the study page loader below. handleFiles() sorts files by extension into tables, images, media, transcripts and sidecars, then processes them in that order.', 'handleFiles · pickMapCsv · csvFirstHeaders · fileToDataURL · fileToMediaUrl'],
     demo: ['Demo buttons', 'Still in the code, in the hidden sidebar; no participant can press them. Each demo draws its own background on a canvas, builds a CSV as a string and feeds both through the normal path (ingestCSV, setBackground). The behaviour tests use them.', 'loadDemoALI · loadDemoTOEIC · mulberry32'],
-    remote: ['Study page', 'The start page sets window.PLEW_EXAMPLE and window.PLEW_SETUP from content/_index.md. The app fetches the manifest and every file it lists, calls handleFiles(), applies the setup, then restoreSession() puts back any moves saved earlier in the same browser tab. A loading banner covers the wait; if anything fails, the page itself says so.', 'loadRemoteExample · loadRemoteSetup · restoreSession · showDatasetLoading · hideDatasetLoading'],
+    remote: ['Study page', 'A study page sets window.PLEW_EXAMPLE and window.PLEW_SETUP from its file in content/ (content/g1-map1.md and so on). The app fetches the manifest and every file it lists, calls handleFiles(), applies the setup, then restoreSession() puts back any moves saved earlier in the same browser tab. A loading banner covers the wait; if anything fails, the page itself says so.', 'loadRemoteExample · loadRemoteSetup · restoreSession · showDatasetLoading · hideDatasetLoading'],
     setup: ['Setup JSON', 'A saved view. applyVisualizationConfig() restores column roles first (so classification is right), then location columns, calibration, encodings, filters, display toggles (including the on-map legend\'s minimised state), labels and the active basemap, re-running each area\'s normal handler as it goes.', 'buildVisualizationConfig · applyVisualizationConfig · displaySnapshot · applyDisplaySnapshot · setMapLegendMinimized'],
     parse: ['Parse the table', 'ingestCSV() parses the text, pulls out the reserved __PLEWMAP_CALIB__ row, resets edit history, roles, filters and custom legend values, and keeps a copy of the rows in S.originalData for "Reset all". The CSV parser detects comma, tab or semicolon and handles quoted cells on one line.', 'ingestCSV · parseDataFile · parseCSV · detectDelimiter · splitLine · parseJSON'],
     classify: ['Classify columns', 'For each header: a role (from a prefix, an override, or a name pattern), whether every non-empty value is numeric, and the sorted list of unique values. The result, S.cols, drives every dropdown, the tooltip, the record window and the legend.', 'classifyColumns · parsePrefix · displayName · isMediaName'],

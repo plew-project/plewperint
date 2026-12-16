@@ -1,6 +1,6 @@
 # plewperint: a Maplew participant page
 
-A study page built on Maplew (`plew-map.html`). Every participant who opens the link sees the same pre-loaded dataset: items on a background, each with a sound. They **click an item to hear it**, **drag items** to where they think they belong (items locked by the researcher stay put), and press **Finish** to download their results and a log of what they did.
+A study page built on Maplew (`plew-map.html`). The study has four pages, `/g1-map1/`, `/g1-map2/`, `/g2-map1/` and `/g2-map2/`: group 1 does g1-map1 then g1-map2, group 2 does g2-map1 then g2-map2. Every participant who opens a page's link sees the same pre-loaded dataset: items on a background, each with a sound. They **click an item to hear it**, **drag items** to where they think they belong (items locked by the researcher stay put), and press **Finish** to download their results and a log of what they did.
 
 This repository started as a copy of Maplew, the continuous-data sibling of [PLeW](https://github.com/len-sprague/PLeW) (see also [PLeW-NLG](https://github.com/fsame/PLeW-NLG)). Maplew's early versions were developed by @len-sprague (core functionality and structure) and later updated and refined by @fsame (plot editing, ELAN and TextGrid support, and more), both evolving with feedback from research collaborators. The full Maplew editor, used to prepare a study's look, lives in the original maplew repository; this repository turns the tool into a participant page.
 
@@ -21,7 +21,7 @@ cd plewperint
 hugo server
 ```
 
-4. Open http://localhost:1313/. The test dataset (40 items from the Bozen-Bolzano vowel data, 5 of them locked) loads by itself.
+4. Open a study page, for example http://localhost:1313/g1-map1/. Its dataset loads by itself. The start page, http://localhost:1313/, shows only the word Plewperint.
 
 The page has to be served like this, or from GitHub Pages. Opened straight from disk, a browser does not let the page read its dataset, and the page says so.
 
@@ -46,7 +46,7 @@ The step-by-step version, with tables of which file does what and what the parti
 ```mermaid
 flowchart LR
     subgraph IN["Inputs"]
-        start["Start page<br/>content/_index.md:<br/>manifest + setup"]
+        start["Study page<br/>content/g1-map1.md …:<br/>manifest + setup"]
     end
     subgraph INTAKE["Intake"]
         ex["loadRemoteExample<br/>fetch the listed files"]
@@ -92,17 +92,26 @@ Known slow spots, bugs and planned work are in [`REVIEW-FINDINGS.md`](REVIEW-FIN
 
 ## Changing the dataset
 
-The dataset lives in `static/dataset/`: `study.csv`, `plew-setup-study.json` and `manifest.json`. The start page, `content/_index.md`, names the manifest and the setup file. To use another dataset, prepare it as described in [`README-plew-map.md`](README-plew-map.md#preparing-a-study) and change those two lines.
+Each study page has its own folder: `static/g1-map1/` to `static/g2-map2/`, each with `<page>.csv`, `<page>-board.png` and its `.calib.txt`, the sounds, `manifest.json` and `plew-setup-<page>.json`. The page's file in `content/` (`content/g1-map1.md` …) names the manifest and the setup file. For now they hold copies of the mock boards: g1-map1 and g2-map2 the old-school mock, g1-map2 and g2-map1 the new-wave mock. **`STUDY-PAGES-TODO.md` lists everything to replace when the real recordings and pictures arrive.**
+
+The setup file also holds the page's wording: the instructions (English and Japanese), the button labels and the text of the **Finish** window, including the link from map 1 to map 2 and the completion keyword at the end of map 2. See [The page's wording](README-plew-map.md#the-pages-wording) in the user guide.
+
+The older test dataset (40 items from the Bozen-Bolzano vowel data, 5 locked) is still in `static/dataset/`; the checks use it, but no page shows it.
 
 In the CSV, a `lock::` column locks items: `TRUE`, `yes`, `1` or `x` means locked; blank, `FALSE`, `no` or `0` means movable.
 
 ## Publishing
 
-The site is meant for GitHub Pages, built with Hugo 0.128.0. The deploy workflow, `.github/workflows/hugo.yml`, rebuilds and publishes the site on every push to `main`; it needs Settings → Pages → Source set to "GitHub Actions". To publish again without a change, open the **Actions** tab, choose "Deploy site to GitHub Pages" and press **Run workflow**. The study page is at:
+The site is meant for GitHub Pages, built with Hugo 0.128.0. The deploy workflow, `.github/workflows/hugo.yml`, rebuilds and publishes the site on every push to `main`; it needs Settings → Pages → Source set to "GitHub Actions". To publish again without a change, open the **Actions** tab, choose "Deploy site to GitHub Pages" and press **Run workflow**. The study pages are at:
 
 ```
-https://plew-project.github.io/plewperint/
+https://plew-project.github.io/plewperint/g1-map1/
+https://plew-project.github.io/plewperint/g1-map2/
+https://plew-project.github.io/plewperint/g2-map1/
+https://plew-project.github.io/plewperint/g2-map2/
 ```
+
+The address without a page name shows only the word Plewperint.
 
 ## Example data
 
@@ -116,5 +125,6 @@ The example pages copied from Maplew (`content/examples/`, `static/examples/`) a
 | Page will not load | Check that `hugo server` is still running |
 | Port 1313 in use | `hugo server --port 1314` |
 | "No dataset loaded" | The page was opened from disk. Use `hugo server`, or the published link |
-| "Could not load the dataset" | A file named in `content/_index.md` or in the manifest is missing or misspelled. `node tools/checks/code-health.js` lists which |
+| Only "Plewperint" on the page | That is the start page. Add the page name to the address, for example `/g1-map1/` |
+| "Could not load the dataset" | A file named in the page's file in `content/` or in the manifest is missing or misspelled. `node tools/checks/code-health.js` lists which |
 | A participant's earlier moves reappear | Work is kept per browser tab. Open the page in a new tab to start fresh |

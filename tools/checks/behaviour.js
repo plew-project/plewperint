@@ -185,6 +185,24 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
       return { ok, observed:{ ...rest, svg:hash(svg) } };
     });
   }
+  // Top-level content pages that load a dataset: the study pages (g1-map1 …) and the mock boards.
+  const PAGES = fs.readdirSync(path.join(ROOT, 'content')).filter(f=>f.endsWith('.md') && f !== '_index.md').map(f=>{
+    const t = fs.readFileSync(path.join(ROOT, 'content', f), 'utf8');
+    const m = t.match(/manifest\s*=\s*"([^"]+)"/), s = t.match(/setup\s*=\s*"([^"]+)"/);
+    return { page:f.replace(/\.md$/, ''), manifest:m && m[1], setup:s && s[1] };
+  }).filter(e=>e.manifest).sort((a, b)=>a.page.localeCompare(b.page));
+  for (const pg of PAGES){
+    await check('SMOKE-page-' + pg.page, 'loads without error; every row is drawn or filtered; the setup applies', async (open)=>{
+      const boot = `window.PLEW_HUGO=true;window.PLEW_EXAMPLE=${JSON.stringify('static/' + pg.manifest)};` + (pg.setup ? `window.PLEW_SETUP=${JSON.stringify('static/' + pg.setup)};` : '');
+      const p = await open(boot); await waitExample(p);
+      const o = await p.evaluate(()=>({ rows:S.data.length, pts:T.pts(), inFrame:T.inFrame(), hidden:S.data.filter(r=>!rowVisible(r)).length,
+        valid:S.calib.valid, locked:document.querySelectorAll('#overlay .pt-shape.locked').length, media:Object.keys(S.media).length,
+        title:S.labels.title, input:document.getElementById('inputStatus').className, svg:T.svg() }));
+      const ok = o.rows > 0 && o.valid && o.pts > 0 && o.pts + o.hidden >= o.rows && !/err/.test(o.input) && !/�/.test(o.title);
+      const { svg, ...rest } = o;
+      return { ok, observed:{ ...rest, svg:hash(svg) } };
+    });
+  }
   await check('SMOKE-record-and-edit', 'a click opens no record window; edit, undo and redo still change and restore the value', async (open)=>{
     const p = await open();
     const o = await p.evaluate(async (csv)=>{
@@ -337,6 +355,50 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
     const ok = panel && o.names === 'P_07_x-part-results.csv P_07_x-part-log.json' && o.header === 'name,loc::x,loc::y,med::audio,lock::locked' && o.rowA && o.calibRow
       && o.participant === 'P 07/x' && o.events === 'move,download,download' && o.warn === 'true,true,false' && closed;
     return { ok, observed:o };
+  });
+  await check('PART-finish-gate', 'setup "ui" text replaces the labels; [[…]] shows red; the next link or keyword shows only while both downloads are up to date', async (open)=>{
+    const p = await open(); await partLoad(p);
+    const defaults = await p.evaluate(()=>({ finish:document.getElementById('finishBtn').textContent, text:document.getElementById('finishText').textContent.slice(0, 25),
+      pending:getComputedStyle(document.getElementById('finishPending')).display, done:getComputedStyle(document.getElementById('finishDone')).display }));
+    await p.evaluate(()=>applyVisualizationConfig({ ui:{ finish:'Finish\n終了', finishText:'Read [[this]] first.', participantLabel:'ID', downloadResults:'R', downloadLog:'L',
+      pendingText:'Download both.', doneText:'Go: {link} {keyword}', nextUrl:'', keyword:'' } }));
+    const shown = ()=>p.evaluate(()=>[getComputedStyle(document.getElementById('finishPending')).display, getComputedStyle(document.getElementById('finishDone')).display].join('/'));
+    await drag(p, 0, 80, 60);
+    await p.click('#finishBtn');
+    const labels = await p.evaluate(()=>({ finish:document.getElementById('finishBtn').textContent, red:[...document.querySelectorAll('#finishOverlay .ui-review')].map(e=>e.textContent).join('|'),
+      results:document.getElementById('downloadResultsBtn').textContent, label:document.getElementById('participantCodeLabel').textContent, saved:JSON.stringify(buildVisualizationConfig().ui.finish) }));
+    const s0 = await shown();
+    await Promise.all([p.waitForEvent('download'), p.click('#downloadResultsBtn')]); const s1 = await shown();
+    await Promise.all([p.waitForEvent('download'), p.click('#downloadLogBtn')]); const s2 = await shown();
+    await p.keyboard.press('Escape'); await drag(p, 3, 30, -20); await p.click('#finishBtn'); const s3 = await shown();
+    await p.evaluate(()=>{ S.ui.nextUrl = 'next/'; S.ui.nextLabel = 'Part 2'; S.ui.keyword = 'apple'; applyUiText(); });
+    await Promise.all([p.waitForEvent('download'), p.click('#downloadResultsBtn')]);
+    await Promise.all([p.waitForEvent('download'), p.click('#downloadLogBtn')]);
+    const filled = await p.evaluate(()=>({ shown:getComputedStyle(document.getElementById('finishDone')).display, link:document.getElementById('finishNextLink').getAttribute('href'),
+      linkText:document.getElementById('finishNextLink').textContent, keyword:document.querySelector('#finishDone .ui-keyword').textContent }));
+    const o = { defaults, labels, gate:[s0, s1, s2, s3].join(' '), filled };
+    const ok = defaults.finish === 'Finish' && defaults.text === 'Download both files and s' && defaults.pending === 'none' && defaults.done === 'none'
+      && labels.finish === 'Finish\n終了' && labels.red === 'this|[link]|[keyword]' && labels.results === 'R' && labels.label === 'ID' && labels.saved === '"Finish\\n終了"'
+      && o.gate === 'block/none block/none none/block block/none' && filled.shown === 'block' && filled.link === 'next/' && filled.linkText === 'Part 2' && filled.keyword === 'apple';
+    return { ok, observed:o };
+  });
+  // The four study pages: map 1 points to its group's map 2, map 2 ends the study; the pairs share their data.
+  await check('PART-study-pairs', 'g1-map1 = g2-map2 and g1-map2 = g2-map1 in data; each page has its own file names, bilingual text and the right Finish type', async (open)=>{
+    const same = (a, b)=>{ const fa = fs.readdirSync(path.join(ROOT, 'static', a)), fb = fs.readdirSync(path.join(ROOT, 'static', b));
+      const strip = (f, g)=>f.replace(g, 'G');
+      return fa.length === fb.length && fa.every(f=>{ if (/^plew-setup-|manifest\.json|calib\.txt$/.test(f)) return true;
+        const g = fb.find(x=>strip(x, b) === strip(f, a)); return g && fs.readFileSync(path.join(ROOT, 'static', a, f)).equals(fs.readFileSync(path.join(ROOT, 'static', b, g))); }); };
+    const pairs = same('g1-map1', 'g2-map2') && same('g1-map2', 'g2-map1');
+    const out = {};
+    for (const pg of ['g1-map1', 'g1-map2', 'g2-map1', 'g2-map2']){
+      const p = await open(`window.PLEW_HUGO=true;window.PLEW_EXAMPLE='static/${pg}/manifest.json';window.PLEW_SETUP='static/${pg}/plew-setup-${pg}.json';`); await waitExample(p);
+      out[pg] = await p.evaluate(()=>({ ds:S.datasetName, squares:document.querySelectorAll('#overlay .pt-shape.draggable').length,
+        lines:document.getElementById('instructionLine').textContent.split('\n').length, ja:/終了/.test(document.getElementById('instructionLine').textContent),
+        finish:document.getElementById('finishBtn').textContent, next:S.ui.nextUrl || null, keyword:'keyword' in S.ui }));
+    }
+    const ok = pairs && ['g1-map1', 'g1-map2', 'g2-map1', 'g2-map2'].every(pg=>{ const o = out[pg]; return o.ds === pg + '.csv' && o.squares === 8 && o.lines >= 11 && o.ja && o.finish === 'Finish\n終了'; })
+      && out['g1-map1'].next === '../g1-map2/' && out['g2-map1'].next === '../g2-map2/' && out['g1-map2'].keyword && out['g2-map2'].keyword && !out['g1-map2'].next && !out['g2-map2'].next;
+    return { ok, observed:{ pairs, ...out } };
   });
   await check('PART-load-failure-message', 'a dataset that cannot be loaded says so on the page itself, not only in the hidden sidebar', async (open)=>{
     const p = await open(`window.PLEW_HUGO=true;window.PLEW_EXAMPLE='/__fixture/missing/manifest.json';`);
