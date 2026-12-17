@@ -519,6 +519,18 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
       && zoomed.height > fit.height * 1.9 && other.box === 'none' && other.header !== 'none';
     return { ok, observed:o };
   });
+  await check('PART-finish-top-right', 'Finish sits at the right end of the header, on a study page (instructions on the map) and on a page with the instruction line above the map', async (open)=>{
+    const read = (p)=>p.evaluate(()=>{
+      const h = document.getElementById('mapHeader').getBoundingClientRect(), b = document.getElementById('finishBtn').getBoundingClientRect();
+      return { line:getComputedStyle(document.getElementById('instructionLine')).display, gapRight:Math.round(h.right - b.right), rightHalf:b.left > h.left + h.width / 2 };
+    });
+    const study = await open(`window.PLEW_HUGO=true;window.PLEW_EXAMPLE='static/g1-map1/manifest.json';window.PLEW_SETUP='static/g1-map1/plew-setup-g1-map1.json';`); await waitExample(study);
+    await study.waitForTimeout(200);
+    const plain = await open(); await partLoad(plain);
+    const o = { study:await read(study), plain:await read(plain) };
+    const ok = o.study.line === 'none' && o.plain.line !== 'none' && [o.study, o.plain].every(r=>r.rightHalf && r.gapRight <= 2);
+    return { ok, observed:o };
+  });
   await check('STUDY-scoring-key', 'scoring-key.csv agrees with every page: one row per figure plus the start area, the right square for each figure, both windows, cells tiling the board', async ()=>{
     const readCsv = (f)=>{ const [h, ...rows] = fs.readFileSync(f, 'utf8').trim().split('\n').map(l=>l.split(','));
       return rows.map(r=>Object.fromEntries(h.map((k, i)=>[k, r[i]]))); };

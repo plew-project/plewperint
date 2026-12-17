@@ -694,7 +694,7 @@ The documents were last checked against this exact version of the tool. The hash
 
 | File | Lines | Blob hash | Verified |
 |------|------:|-----------|----------|
-| `plew-map.html` | 4848 | `8dfe6400a3ef7796839acc2ea42ee9eda478b4de` | 2026-12-17 |
+| `plew-map.html` | 4848 | `9b25ad79a98b1b0393087b3c8c976459042fc7f6` | 2026-12-17 |
 
 ## 16. The participant page
 
