@@ -12,7 +12,7 @@ This repository has no editor. The look of the plot (axes, calibration, colours,
 
 ### The page
 
-- **Instructions** above the map. The researcher sets the text, which can run to several lines and several languages (see [The instruction line](#the-instruction-line)). The default is one line: "Click an item to hear it. Drag items to where you think they belong. Press Finish when you're done."
+- **Instructions** above the map, or on the map itself (see [The instruction line](#the-instruction-line)). The researcher sets the text, which can run to several lines and several languages. On the study pages the instructions are in the grey box in the middle of the map, above the orange squares: zoom in to read them. The default is one line: "Click an item to hear it. Drag items to where you think they belong. Press Finish when you're done."
 - **The map**, with the items, a title and axis labels, and a legend at the bottom left. The legend is for reading only. Press **−** on it to make it smaller, and drag its handle (⋮⋮) to move it.
 - **Zoom controls** at the top right of the map: **+**, **−** and **⌂** (back to the whole map). The mouse wheel also zooms, and dragging the background pans. Zooming and panning never move an item.
 - **Finish** at the top right of the page. The researcher can change its label; on the study pages it reads **Finish / 終了**, on two lines. There is no **Undo** button, and **Ctrl+Z** does not take back a move either: a participant moves an item again to change it.
@@ -40,7 +40,7 @@ Hovering over an item shows a short summary of it: its `ID` and other plain colu
 
 Some items are locked (on the study pages, the blue hum circles). They cannot be dragged; only the researcher can unlock them, by changing the CSV. Nothing on the map marks them as locked: they simply do not move.
 
-The work is kept in the browser tab as it happens. If the page is reloaded, the moves are still there. If the researcher has changed the page's data since (a new CSV, even under the same name), the earlier moves are not put back: the page starts fresh, because the old moves would land on the wrong items. Closing the tab ends the session, so participants should download their file first. If they try to close or leave the page with moves that are not yet in a download, the browser asks first.
+**Nothing is saved in the browser.** Every time a page is opened, reloaded, or reached again with the browser's Back button, all items start where the CSV puts them, and the log starts empty. A participant never sees earlier positions, on this map or another. The protection against losing work is the browser's warning: if a participant tries to reload, close or leave the page with moves that are not yet in a download, the browser asks first. Participants should download their file before leaving.
 
 Dragging needs a mouse or a trackpad. On a touch screen a tap plays the sound, but items cannot be dragged yet.
 
@@ -81,7 +81,6 @@ One JSON file with two parts.
 | `play-error` | A sound could not be played | `error`, when the browser gave a reason |
 | `move` | An item was dragged | `from` and `to`, each with `x` and `y` |
 | `undo`, `redo` | A move was taken back or made again | `label` |
-| `reload` | The page was reloaded and the earlier work restored | |
 | `download` | The file was downloaded | `file`: `results` (files from before the one-file change also have `log`) |
 
 ### Reading the results
@@ -135,7 +134,9 @@ Open the setup file in a text editor and add one line after the opening `{`:
 
 Without it, the page shows the default text quoted at the top of this guide.
 
-To break the text into lines, write `\n` where a new line should start (a blank line is `\n\n`). The study pages use this for the English instructions, a blank line, then the Japanese ones.
+To break the text into lines, write `\n` where a new line should start (a blank line is `\n\n`).
+
+**Instructions on the map.** Add `instructionsArea` to the `ui` section (see below): four numbers, `[left, top, right, bottom]`, in pixels of the background picture. The text is then shown in that box on the map instead of above it, and it zooms with the map, so participants can zoom in to read it. `instructionsFontSize` sets its size in the same pixels (default 16). Long text is cut off at the bottom of the box, so check that it fits. With `fitHeight` set to `true`, the whole map is also sized to fit the window's height, so the page itself never needs scrolling (scrolling over the map zooms it). The study pages use all three; `tools/study/make-study-boards.py` writes them.
 
 #### The page's wording
 
@@ -148,6 +149,9 @@ The button labels and every text in the **Finish** window can be changed with a 
   "notMovedText": "まだ図に移動していないオレンジ色の四角が{count}つあります。…",
   "back": "作業に戻る",
   "startArea": [800, 630, 1600, 1150],
+  "instructionsArea": [848, 670, 1552, 1020],
+  "instructionsFontSize": 15,
+  "fitHeight": true,
   "finishText": "これで２つの作業が終了しました。…",
   "participantLabel": "あなたの参加者ID",
   "participantPlaceholder": "CrowdworksのID",
@@ -169,6 +173,7 @@ The button labels and every text in the **Finish** window can be changed with a 
 | `undo`, `finish` | The two buttons above the map. The Undo button is hidden, so `undo` is not shown. |
 | `finishTitle`, `finishText` | The title and the text at the top of the Finish window |
 | `startArea` | Four numbers, `[left, top, right, bottom]`, in the same units as the CSV's X and Y: where the movable items start. When it is set, **Finish** refuses to go on while any unlocked item is still inside it. Leave it out for no check. On the study pages it is written by `tools/study/make-study-boards.py`. |
+| `instructionsArea`, `instructionsFontSize`, `fitHeight` | Show the instructions on the map, and fit the map to the window's height (see [The instruction line](#the-instruction-line)) |
 | `notMovedText`, `back` | The warning shown instead of the code box while items are still in `startArea` (`{count}` becomes how many), and its button back to the map |
 | `participantLabel`, `participantPlaceholder` | The label of the code box, and the grey hint inside it while it is empty |
 | `codeOk` | The button next to the code box that confirms the code |
@@ -224,7 +229,7 @@ The start page (`/`) shows only the word "Plewperint", with no links, so a parti
 
 The page fetches its dataset, and browsers do not allow that for a page opened straight from disk. On your own computer, run `hugo server` in this folder and open a study page, for example http://localhost:1313/g1-map1/. Opened from disk, the page shows "No dataset loaded" and says why.
 
-Saved work lives in the browser tab. To start again from the original positions, open the page in a new tab.
+Nothing is saved between visits: a reload always starts from the original positions.
 
 ---
 
@@ -240,12 +245,12 @@ Saved work lives in the browser tab. To start again from the original positions,
 
 - Items cannot be dragged on a touch screen yet; a tap plays the sound.
 - Items under the zoom controls (top right of the map) or under the legend cannot be clicked until the map is zoomed or panned, or the legend is minimised or moved.
-- Saved work is kept only in the browser tab. Closing the tab loses anything not downloaded.
+- Nothing is saved in the browser. Reloading, closing or leaving the page loses anything not downloaded; the browser asks first.
 - The results file (final positions and log) is downloaded by the participant; nothing is sent anywhere automatically.
 - A category value or column name containing an apostrophe (`Valle d'Aosta`) plots normally, but is best avoided.
 - A line break inside a cell splits the row in two when the CSV is loaded.
 - The participant code is asked for on each page; it is not carried from map 1 to map 2.
 - Two messages cannot be set in the setup file and stay in English: the loading banner (and its error message), and the browser's own question when leaving the page (no page can change that one).
-- Long instructions push the map down; on a small screen the participant has to scroll to see the bottom of it.
+- Instructions above the map (without `instructionsArea`) push the map down; long ones make the page scroll. On the map, the text is small until the participant zooms in.
 
 Details are in `REVIEW-FINDINGS.md`.

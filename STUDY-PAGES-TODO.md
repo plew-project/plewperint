@@ -28,12 +28,12 @@ Text between `[[` and `]]` in the setup files shows **in red** on the page. Stil
 
 ## Next steps, in this order
 
-1. **Scoring key for post-processing.** A reference document of each figure's window on the board (`x0`, `y0`, `x1`, `y1` in board pixels) for every page, to compare with the final `x`, `y` of each orange square in the participants' results files (one file per map). The data are already in each `static/<page>/<page>-layout.csv`, and `STUDY-LAYOUT.md` has a scoring example; the next pull request turns this into the reference document.
+1. **Scoring key: review by hand.** `scoring-key.csv` (repository root, described in `STUDY-LAYOUT.md`) lists, for every page, each figure's picture window and cell window in board pixels and the square that belongs on it. Researchers: check it against the boards, and decide which window counts (picture or whole cell).
 2. **Replace the pictures and sounds.** The team will put new files in `static/blueprints/`, ideally under the same names as the current ones, so they can overwrite the copies in the page folders:
    - sounds: `static/<page>/<stimulus>.wav` and, on new-wave pages, `<stimulus>_hum.wav` (for example `Ta1.wav`, `Ta1_hum.wav`, `Du5.wav`);
    - figures: `static/<page>/figures/<stimulus>_old.png` on old-school pages, `figures/<stimulus>.png` on new-wave pages.
 
-   Then run `python3 tools/study/make-study-boards.py`, which rebuilds the boards, CSVs, layout files and setups from them. If a figure's picture changes size or shape, check the layout and the white and blue circles before publishing. Do this last, after the items above work.
+   Then run `python3 tools/study/make-study-boards.py`, which rebuilds the boards, CSVs, layout files and setups from them. If a figure's picture changes size or shape, check the layout and the white and blue circles before publishing. The script rewrites `scoring-key.csv` too: review it again. Do this last, after the items above work.
 
 ## Suggested key for neutral names (item 1, not applied)
 
