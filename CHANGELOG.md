@@ -2,6 +2,17 @@
 
 All notable changes to **plew-map** in this repo. Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased] — plewperint: Finish back at the top right, new figures
+
+### Fixed
+- **Finish was at the top left on the study pages.** Since the instructions moved onto the map, the line above the map is hidden and **Finish / 終了** was the only thing left in the header, so it sat at the left, while the instructions say top right. The button bar now always keeps to the right (one CSS line in `plew-map.html`).
+
+### Changed
+- **New figures** from `blueprints-data/` in `static/<page>/figures/`, each with a circle in its upper right; the four boards were rebuilt with `make-study-boards.py`. The page CSVs, layout files and `scoring-key.csv` came out the same (same positions and answer key).
+
+### Developer tooling
+- `behaviour.js`: `PART-finish-top-right` checks Finish is at the right end of the header on a study page and on a page with the instruction line (fails on the previous version).
+
 ## [Unreleased] — plewperint: nothing saved, instructions on the map, scoring key
 
 ### Fixed
