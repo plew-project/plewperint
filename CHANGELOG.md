@@ -2,6 +2,21 @@
 
 All notable changes to **plew-map** in this repo. Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased] — plewperint: nothing saved, instructions on the map, scoring key
+
+### Fixed
+- **Earlier positions came back.** Reloading a map (seen on the live g2-map1) put the orange squares back where the participant had left them, because the page kept the work in the browser tab. Nothing is saved any more: every visit, reload or return starts with the squares at their start and an empty log. A copy left by an older version is deleted on load (`forgetSavedSessions()`). The browser's warning before a reload or leaving, while moves are not yet downloaded, is the guard against lost work (R6).
+
+### Changed
+- **Instructions on the map.** With `ui.instructionsArea` (and `ui.instructionsFontSize`) the instructions are shown as text in that box on the map instead of above it, and zoom with it. With `ui.fitHeight` the map fits the window's height, so the page does not scroll and scrolling never switches from the page to the map (R9).
+- **Study boards:** the instructions sit in the grey middle box; the 8 squares are in one row along its bottom; the label 英語の音声 is gone (the instructions replace it).
+
+### Added
+- `scoring-key.csv`: every page's figures with the correct square, the picture window and the cell window, for the researchers to review by hand; written by `make-study-boards.py`. Described in `STUDY-LAYOUT.md`.
+
+### Developer tooling
+- `behaviour.js`: `PART-reload-starts-fresh`, `PART-study-reload-fresh` and `PART-instructions-on-map` (all fail on the previous version) and `STUDY-scoring-key`; `PART-reload-keeps-work` and `R6-reload-changed-data` removed with the saving they tested.
+
 ## [Unreleased] — plewperint: Finish check, required code, Japanese-only pages
 
 ### Added

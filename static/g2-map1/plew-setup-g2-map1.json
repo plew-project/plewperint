@@ -112,6 +112,14 @@
       630,
       1600,
       1150
-    ]
+    ],
+    "instructionsArea": [
+      848,
+      670,
+      1552,
+      1020
+    ],
+    "instructionsFontSize": 15,
+    "fitHeight": true
   }
 }

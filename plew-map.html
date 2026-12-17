@@ -240,6 +240,7 @@ input[type=checkbox], input[type=radio] { accent-color:#4ecdc4; }
 .pt-shape.locked { cursor:pointer; }
 .pt-shape.playing { stroke:#ffd166 !important; stroke-width:3px; stroke-opacity:1; vector-effect:non-scaling-stroke; }
 .pt-lock { pointer-events:none; }
+.map-instructions { position:absolute; pointer-events:none; white-space:pre-line; color:#343a40; line-height:1.45; overflow:hidden; user-select:none; }
 .instruction-line { font-size:0.95rem; color:#cfd6dd; max-width:900px; line-height:1.4; white-space:pre-line; }
 .map-header { align-items:center; justify-content:space-between; flex-wrap:nowrap; }
 .participant-bar { display:flex; gap:6px; flex-shrink:0; }
@@ -610,6 +611,7 @@ input[type=checkbox], input[type=radio] { accent-color:#4ecdc4; }
         <div class="map-stage" id="mapStage" style="display:none;">
           <div class="map-zoom-wrap" id="mapZoomWrap">
             <img id="bgImage" alt="background">
+            <div class="map-instructions" id="mapInstructions" style="display:none;"></div>
             <svg class="overlay" id="overlay" xmlns="http://www.w3.org/2000/svg"></svg>
             <div class="plot-label-attached plot-title-attached" id="plotTitleAttached" contenteditable="false" data-placeholder="Click to add a title" data-label-key="title" onblur="commitLabelEdit(this)" onkeydown="labelKeydown(event,this)" onpaste="handleLabelPaste(event)"></div>
             <div class="plot-label-attached plot-xlabel-attached" id="plotXLabelAttached" contenteditable="false" data-placeholder="X-axis label" data-label-key="xAxis" onblur="commitLabelEdit(this)" onkeydown="labelKeydown(event,this)" onpaste="handleLabelPaste(event)"></div>
@@ -769,7 +771,7 @@ const DEFAULT_UI = {
 const DEFAULT_INSTRUCTIONS = "Click an item to hear it. Drag items to where you think they belong. Press Finish when you're done.";
 const LOCK_TRUE = /^(true|yes|1|x)$/i;          // lock:: cell values that mean "locked"
 const ITEM_NOTE_MS = 2000;                       // how long "No sound" stays beside an item
-const SESSION_KEY_PREFIX = 'maplew-session:';    // sessionStorage key, followed by the dataset's file name
+const SESSION_KEY_PREFIX = 'maplew-session:';    // where earlier versions kept work in sessionStorage; now only deleted
 const VIRIDIS = ['#440154','#46327e','#365c8d','#277f8e','#1fa187','#4ac16d','#a0da39','#fde725'];
 const RAMPS = { viridis:VIRIDIS, blueorange:['#4d96ff','#e8e8e8','#e67e22'], greens:['#e7f7d8','#8fd14f','#2e6b30'] };
 
@@ -816,7 +818,6 @@ const S = {
   ui:{},                                  // participant-page wording from the setup file; missing keys fall back to DEFAULT_UI
   playingIndex:null,                      // _index of the row whose sound is playing
   session:{ started:null, participant:'', events:[], lastChange:null, downloads:{} },  // participant log; see PARTICIPANT SESSION
-  dataFingerprint:''                      // hash of the table as loaded; a saved session is restored only onto the same table
 };
 const MAX_UNDO = 40;
 const ZOOM_MIN = 0.2, ZOOM_MAX = 12;
@@ -2606,7 +2607,6 @@ function ingestCSV(text, filename){
   realData.forEach((r,i)=>{ r._index = i; });
   S.headers = headers; S.data = realData;
   S.originalData = realData.map(r=>({...r}));
-  S.dataFingerprint = dataFingerprint(headers, realData);
   S.undoStack = []; S.redoStack = []; S.changeLog = [];
   stopRowAudio();
   S.session = { started:new Date().toISOString(), participant:'', events:[], lastChange:null, downloads:{} };
@@ -3464,6 +3464,38 @@ function handleLabelPaste(e){
   sel.addRange(range);
 }
 
+// ui.instructionsArea [x0, y0, x1, y1], in the background picture's pixels: the instructions are shown there, on the map,
+// instead of above it, and zoom with it. ui.instructionsFontSize is their size in the same pixels (default 16).
+// The box sits in #mapZoomWrap under the SVG overlay, so the items stay on top and clicks reach the map.
+// ui.fitHeight: the map is also kept within the window's height, so the whole picture shows without scrolling the
+// page (scrolling over the map zooms it, so a page that scrolls is awkward). Runs from renderMapInstructions(), in renderAll().
+function fitStageHeight(){
+  const stage = document.getElementById('mapStage'), ma = document.querySelector('.main-area');
+  if (!stage || !ma) return;
+  if (!S.ui.fitHeight || !S.imageSet || !S.imgW || !S.imgH){ stage.style.maxWidth = ''; return; }
+  // .main-area grows with its content, so measure against the window: from the stage's top (page coordinates) to the
+  // bottom of the window, less the area's bottom padding
+  const top = stage.getBoundingClientRect().top + window.scrollY;
+  const avail = window.innerHeight - top - (parseFloat(getComputedStyle(ma).paddingBottom) || 0) - 4;
+  stage.style.maxWidth = Math.max(300, Math.floor(avail * S.imgW / S.imgH)) + 'px';
+}
+function renderMapInstructions(){
+  const box = document.getElementById('mapInstructions');
+  const a = S.ui.instructionsArea;
+  const on = !!(S.imageSet && S.imgW && S.imgH && Array.isArray(a) && a.length === 4 && a.every(v=>isFinite(Number(v))));
+  document.getElementById('instructionLine').style.display = on ? 'none' : '';
+  box.style.display = on ? '' : 'none';
+  fitStageHeight();                       // after the line above the map is shown or hidden: it moves the map
+  if (!on) return;
+  const [x0, y0, x1, y1] = a.map(Number);
+  const pct = (v, of)=>(v / of * 100) + '%';
+  box.style.left = pct(Math.min(x0, x1), S.imgW); box.style.top = pct(Math.min(y0, y1), S.imgH);
+  box.style.width = pct(Math.abs(x1 - x0), S.imgW); box.style.height = pct(Math.abs(y1 - y0), S.imgH);
+  // clientWidth ignores the zoom transform, so this is the size at 100%; the transform then scales text and map together
+  const k = (document.getElementById('mapZoomWrap').clientWidth || S.imgW) / S.imgW;
+  box.style.fontSize = (Number(S.ui.instructionsFontSize) || 16) * k + 'px';
+  box.textContent = S.instructions || DEFAULT_INSTRUCTIONS;
+}
 function renderAll(){
   const ready = S.data.length>0;
   document.getElementById('locSection').style.display = ready?'':'none';
@@ -3487,6 +3519,7 @@ function renderAll(){
   document.getElementById('mapStage').style.display = S.imageSet?'inline-block':'none';
   document.getElementById('mapHeader').style.display = S.imageSet?'flex':'none';
   document.getElementById('instructionLine').textContent = S.instructions || DEFAULT_INSTRUCTIONS;
+  renderMapInstructions();
   renderLabels();
   document.getElementById('mapTitle').textContent = S.activeBasemapId
     ? ((S.datasetName||'plew-map') + ' · ' + (S.basemaps.find(b=>b.id===S.activeBasemapId)?.name || ''))
@@ -4482,55 +4515,22 @@ function showItemNote(row, text){
     note.style.left = Math.max(0, pr.left - sr.left - 6 - note.offsetWidth) + 'px';
   setTimeout(()=>note.remove(), ITEM_NOTE_MS);
 }
-// The log: one entry per play, move, undo, redo and download. Kept in this browser tab (sessionStorage),
-// so a reload keeps the participant's work; closing the tab ends the session.
+// The log: one entry per play, move, undo, redo and download. Nothing is kept in the browser: a reload, or a
+// return to a page, starts fresh, so no map ever shows earlier positions. The warning before leaving guards the work.
 function logSession(type, row, extra){
   const ev = { time:new Date().toISOString(), type };
   if (row){ ev.row = row._index + 1; ev.item = modalTitle(row); }
   Object.assign(ev, extra);
   S.session.events.push(ev);
   if (type === 'move' || type === 'undo' || type === 'redo') S.session.lastChange = ev.time;
-  saveSession();
   updateFinishGate();
 }
-// A short hash (FNV-1a, 32 bit) of the headers and every cell of the table as loaded. Saved work carries it, so a save
-// made on an earlier version of a table with the same file name is not put onto the new rows (finding R6).
-function dataFingerprint(headers, rows){
-  let h = 0x811c9dc5;
-  const feed = (str)=>{ for (let i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } h ^= 0x1f; h = Math.imul(h, 16777619) >>> 0; };
-  headers.forEach(feed);
-  rows.forEach(r=>headers.forEach(k=>feed(String(r[k] ?? ''))));
-  return headers.length + 'x' + rows.length + '-' + h.toString(16);
-}
-function sessionKey(){
-  return SESSION_KEY_PREFIX + (S.datasetName || 'dataset');
-}
-function saveSession(){
-  if (!S.data.length) return;
-  const moved = [];
-  S.data.forEach((r, i)=>{
-    const o = S.originalData[i];
-    if (o && (o[S.locX] !== r[S.locX] || o[S.locY] !== r[S.locY])) moved.push([i, r[S.locX], r[S.locY]]);
-  });
+// Earlier versions kept the work in sessionStorage and put it back on reload. Delete any such copy so it cannot
+// come back; nothing is saved any more.
+function forgetSavedSessions(){
   try {
-    sessionStorage.setItem(sessionKey(), JSON.stringify({ rows:S.data.length, data:S.dataFingerprint, locX:S.locX, locY:S.locY, moved, session:S.session }));
-  } catch(e){ /* storage full or blocked: the session still works, it just will not survive a reload */ }
-}
-// Runs once the dataset and its setup are in place. Only restores a save made for the same table and axes.
-function restoreSession(){
-  let saved = null;
-  try { saved = JSON.parse(sessionStorage.getItem(sessionKey()) || 'null'); } catch(e){ saved = null; }
-  if (!saved || saved.data !== S.dataFingerprint || saved.rows !== S.data.length || saved.locX !== S.locX || saved.locY !== S.locY) return false;
-  saved.moved.forEach(([i, x, y])=>{
-    const r = S.data[i];
-    if (r){ r[S.locX] = x; r[S.locY] = y; }
-  });
-  if (saved.session) S.session = saved.session;
-  document.getElementById('participantCode').value = S.session.participant || '';
-  classifyColumns();
-  renderAll();
-  logSession('reload');
-  return true;
+    Object.keys(sessionStorage).filter(k=>k.startsWith(SESSION_KEY_PREFIX)).forEach(k=>sessionStorage.removeItem(k));
+  } catch(e){ /* storage blocked: nothing was saved there either */ }
 }
 function sessionNeedsDownload(){
   const s = S.session, d = s.downloads || {};
@@ -4622,14 +4622,12 @@ function participantCodeConfirmed(){
 }
 function onParticipantCodeInput(){
   S.session.participant = document.getElementById('participantCode').value.trim();
-  saveSession();
   updateFinishGate();
 }
 function confirmParticipantCode(){
   onParticipantCodeInput();
   if (!S.session.participant) return;
   S.session.participantConfirmed = S.session.participant;
-  saveSession();
   updateFinishGate();
 }
 function participantFileBase(){
@@ -4654,7 +4652,6 @@ function downloadResultsFile(){
   if (!S.data.length || !participantCodeConfirmed()) return;
   logSession('download', null, { file:'results' });
   S.session.downloads.results = new Date().toISOString();
-  saveSession();
   triggerDownload('data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(buildResultsFile(), null, 2)),
                   participantFileBase() + '-results.json');
   setStatus('finishStatus', 'ok', uiText('downloaded'));
@@ -4836,7 +4833,7 @@ if (window.PLEW_EXAMPLE){
   loadRemoteExample(window.PLEW_EXAMPLE).then(()=>{
     if (window.PLEW_SETUP) return loadRemoteSetup(window.PLEW_SETUP);
   }).then(()=>{
-    restoreSession();
+    forgetSavedSessions();
   }).catch(e=>{
     console.error(e);
     setStatus('inputStatus','err','Could not load the example dataset.');

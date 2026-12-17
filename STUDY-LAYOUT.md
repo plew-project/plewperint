@@ -15,11 +15,11 @@ Set A is test sentence A by 7 speakers, set B test sentence B by 7 speakers; eve
 
 ## The board
 
-Each page shows one picture, `static/<page>/<page>-board.png`, **2400 × 1670 pixels**: an empty band 110 px high across the top (it keeps the map's zoom controls clear of the figures), then a 3 × 3 grid of 800 × 520 cells. The middle cell, labelled 英語の音声, holds the 8 orange squares at the start; the other 8 cells hold the figures, numbered **1 to 8 clockwise from the top left**. The numbers are for scoring only: they are not drawn on the board, so participants do not see them.
+Each page shows one picture, `static/<page>/<page>-board.png`, **2400 × 1670 pixels**: an empty band 110 px high across the top (it keeps the map's zoom controls clear of the figures), then a 3 × 3 grid of 800 × 520 cells. The middle cell is a grey box holding the instructions (top) and the 8 orange squares, A to H from left to right in one row along its bottom (`y` = 1100); the other 8 cells hold the figures, numbered **1 to 8 clockwise from the top left**. The numbers are for scoring only: they are not drawn on the board, so participants do not see them.
 
 ```
  1  2  3
- 8  ·  4        · = start area with the orange squares A–H
+ 8  ·  4        · = start area: instructions, and the orange squares A–H
  7  6  5
 ```
 
@@ -28,6 +28,8 @@ Each page shows one picture, `static/<page>/<page>-board.png`, **2400 × 1670 pi
 **Which figure is which** is random but fixed. It comes from `SEED` in `tools/study/make-study-boards.py`; running the script again gives the same boards. The script also makes sure no square's letter matches its figure's number (A is never on figure 1, B never on 2, and so on).
 
 **The start area and Finish.** The script also writes the middle cell into each setup file as `ui.startArea` (`[800, 630, 1600, 1150]`). When the participant presses **終了** (Finish) while any orange square is still inside it, the page shows only a warning with the number of squares left and a button back to the map. The participant code box and the download appear once all 8 squares have left the middle. The page does not check that each figure has exactly one square; scoring shows that (see below).
+
+**The instructions on the board.** They are not part of the picture: the page shows the setup file's `instructions` as text in `ui.instructionsArea` (`[848, 670, 1552, 1020]`, inside the middle cell, above the squares) at `ui.instructionsFontSize` 15 board pixels, and they zoom with the map. `ui.fitHeight` sizes the map to the window so the page does not scroll. All three are written by the script; edit the text in the setup file, the place and size in the script.
 
 ## The files, per page (`static/<page>/`)
 
@@ -65,6 +67,27 @@ One row per figure, plus a row with `figure` = `0` for the start area (the middl
 | `x0`, `y0`, `x1`, `y1` | **The figure's rectangle** on the board: left, top, right, bottom (right and bottom not included) |
 | `cell_x0` … `cell_y1` | The figure's whole grid cell, margins included. Use it to count a square dropped just outside the picture's frame; the cells touch, so every point on the board below the top band falls in exactly one cell. |
 | `hum_audio` | The hum file for that figure (new-wave pages) |
+
+## The scoring key: `scoring-key.csv`
+
+At the repository root, written by `tools/study/make-study-boards.py` from the same data as the boards. **One row per figure per page, plus one row per page for the start area: 36 rows.** Open it in Excel to check it against the boards by hand.
+
+| Column | Meaning |
+|---|---|
+| `page`, `group`, `map`, `style`, `sentence_set` | Which page |
+| `figure` | 1–8, clockwise from the top left (not shown to participants); 0 = the start area |
+| `stimulus` | The recording the figure shows (`(start area)` for figure 0) |
+| `correct_square` | The orange square (A–H) whose recording matches this figure: the right answer |
+| `square_start_x`, `square_start_y` | Where that square starts, in the middle cell |
+| `picture_x0`, `picture_y0`, `picture_x1`, `picture_y1` | **Window 1, the picture:** left, top, right, bottom of the figure picture itself |
+| `cell_x0`, `cell_y0`, `cell_x1`, `cell_y1` | **Window 2, the cell:** the figure's whole 800 × 520 cell, margins included. The cells touch, so every point below the top band is in exactly one cell |
+| `figure_file`, `hum_audio` | The picture it was made from, and the hum (new-wave pages) |
+
+All values are board pixels (`x` from the left, `y` from the top, downwards), the same units as the `x` and `y` in a participant's results file. A window includes its left and top edges and excludes its right and bottom edges.
+
+**Which window to use is the researchers' decision.** The picture window counts a square dropped in the 20-pixel margin between pictures as on no figure; the cell window gives it to the nearest picture's cell. The two give the same answer for every square dropped on a picture. The instructions ask participants to drop each square on the white circle at the top right of a figure (on the new pictures, still to come), which will lie inside both windows.
+
+**To score a square by hand:** take its final `x`, `y` from the results file, find the row of that page whose window contains it, and compare the row's `correct_square` with the square's `ID`.
 
 ## What a participant sends
 

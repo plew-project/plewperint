@@ -48,7 +48,7 @@ About 4,500 lines, in this order:
 | Part | What is in it |
 |------|---------------|
 | `<head>` | Title, one external script (`html2canvas` from cdnjs, used only for snapshots), and all CSS in one `<style>` block. |
-| `<body>` markup | The sidebar (`#sidebar`, hidden by CSS) with one `.section` per panel, the main area with the map header (instruction line, **Undo** (hidden by CSS), **Finish**) and the plot frame (`#plotFrame` → `#mapStage` → `#mapZoomWrap` → `#bgImage` + `#overlay`), the tooltip, the off-screen legend staging box, the record modal (`#modalOverlay`, no longer opened) and the Finish window (`#finishOverlay`). Controls are wired with inline `onclick=` / `onchange=` attributes. |
+| `<body>` markup | The sidebar (`#sidebar`, hidden by CSS) with one `.section` per panel, the main area with the map header (instruction line, **Undo** (hidden by CSS), **Finish**) and the plot frame (`#plotFrame` → `#mapStage` → `#mapZoomWrap` → `#bgImage` + `#mapInstructions` + `#overlay`), the tooltip, the off-screen legend staging box, the record modal (`#modalOverlay`, no longer opened) and the Finish window (`#finishOverlay`). Controls are wired with inline `onclick=` / `onchange=` attributes. |
 | `<script>` | Everything else. One classic script, not a module, so every function and top-level variable is a global. That is what lets inline handlers call them, and what lets the tests read `S` from outside. |
 
 ### Script section order
@@ -86,7 +86,7 @@ The script runs top to bottom once. Most of it only defines functions. These par
 5. `resize` and `beforeunload` listeners are attached to `window` (`beforeunload` asks only when `sessionNeedsDownload()`); a `keydown` listener to `document`. Under PARTICIPANT SESSION, `itemPlayer` is created with its `ended` and `error` listeners.
 6. Last lines: `restoreSectionCollapsePrefs()` reads which sidebar sections were collapsed from `localStorage` (key `SECTION_COLLAPSE_KEY`).
 7. If `window.PLEW_HUGO` is set (the page was built by Hugo), the "Example datasets" and "User guide" links in the hidden sidebar are pointed at `window.PLEW_EXAMPLES_INDEX` and `window.PLEW_GUIDE`, when those are set. The start page (`layouts/index.html`) no longer contains the tool; the study pages (`layouts/_default/study-map.html`) point both at the start page.
-8. If `window.PLEW_EXAMPLE` is set (a study page, a mock board or an example page), `showDatasetLoading()` shows the banner, `#emptyStateText` says "Loading the dataset…", and `loadRemoteExample()` starts; when it finishes, `loadRemoteSetup()` runs if `window.PLEW_SETUP` is set, then `restoreSession()`. On failure `#emptyStateText` says "Could not load the dataset…". `hideDatasetLoading()` always runs at the end.
+8. If `window.PLEW_EXAMPLE` is set (a study page, a mock board or an example page), `showDatasetLoading()` shows the banner, `#emptyStateText` says "Loading the dataset…", and `loadRemoteExample()` starts; when it finishes, `loadRemoteSetup()` runs if `window.PLEW_SETUP` is set, then `forgetSavedSessions()`. On failure `#emptyStateText` says "Could not load the dataset…". `hideDatasetLoading()` always runs at the end.
 
 Nothing is drawn until a table and a background exist. Opening the file directly therefore shows the empty state, whose text explains that the page must be opened through its web link.
 
@@ -165,8 +165,7 @@ Declared once under the STATE banner. Grouped here by purpose.
 | `S.compare` | `{ a, b }` row indices in the two comparison slots. No longer set by a click; stays empty |
 | `S.marked` | `Set` of marked row indices. No longer set; stays empty |
 | `S.playingIndex` | `_index` of the row whose sound is playing, or `null`. Set by `playRowAudio()`, cleared by `stopRowAudio()` |
-| `S.dataFingerprint` | `dataFingerprint()` of the headers and rows as loaded (FNV-1a hash, with the size in front, for example `8x8-1a2b3c4d`). Saved with the session; a save is restored only onto a table with the same fingerprint | `ingestCSV()` |
-| `S.session` | The participant log: `{ started, participant, events, lastChange, downloads:{ results, log } }`. Reset by `ingestCSV()`, written by `logSession()`, saved by `saveSession()`, put back by `restoreSession()` |
+| `S.session` | The participant log: `{ started, participant, events, lastChange, downloads:{ results, log } }`. Reset by `ingestCSV()`, written by `logSession()`. Never saved: it lives only as long as the page |
 | `S.editingRow`, `S.editingIsNew` | The row open in the editor, and whether it was just created |
 
 **Created on first use** (not in the literal): `S.stackInfo` (which rows share a location; rebuilt every redraw), `S._speakerStats` (speaker → rows; cleared every redraw), `S.wavePeaks` and `S.audioCtx` (waveform cache and audio context for the TextGrid view).
@@ -190,7 +189,7 @@ Declared once under the STATE banner. Grouped here by purpose.
 | `DEFAULT_INSTRUCTIONS` | The instruction line shown when the setup file has none |
 | `LOCK_TRUE` | The `lock::` cell values that mean locked: `true`, `yes`, `1`, `x`, any case |
 | `ITEM_NOTE_MS` | How long a "No sound" note stays (2,000 ms) |
-| `SESSION_KEY_PREFIX` | Start of the `sessionStorage` key, followed by the dataset's file name |
+| `SESSION_KEY_PREFIX` | Start of the `sessionStorage` keys where earlier versions saved work; `forgetSavedSessions()` deletes them |
 | `itemPlayer` | The one `Audio` element that plays item sounds |
 
 ### 4.3 State that lives in the page, not in `S`
@@ -203,7 +202,7 @@ Read from the control every time it is needed:
 - **Edge values:** `#edgeL`, `#edgeR`, `#edgeT`, `#edgeB`. `applyCalibration()` copies them into `S.calib.edges`. Code that sets a calibration writes the inputs first, then calls `applyCalibration()`.
 - **Snapshot options:** the four `#snapInclude…Chk` boxes and `#snapLegendBgColor`.
 
-Outside the page: `localStorage` holds the collapsed state of sidebar sections; `sessionStorage` holds the participant's moves and log for the current tab (`saveSession()`).
+Outside the page: `localStorage` holds the collapsed state of sidebar sections; nothing else is stored: the participant's moves and log are never saved in the browser (`forgetSavedSessions()` deletes what older versions saved).
 
 ## 5. The main call paths
 
@@ -235,7 +234,7 @@ A table without `loc::` headers is ignored when a table is already loaded (statu
 ingestCSV
 ├─ parseDataFile → parseCSV (detectDelimiter, splitLine) or parseJSON
 ├─ pull out the row whose first cell is CALIB_MARKER → S.pendingCalib
-├─ reset: originalData (and S.dataFingerprint ← dataFingerprint), undo/redo, changeLog, compare, marked, roleOverrides, columnVisibility, columnRecordOrder
+├─ reset: originalData, undo/redo, changeLog, compare, marked, roleOverrides, columnVisibility, columnRecordOrder
 ├─ classifyColumns
 ├─ guessLocColumns
 ├─ reset calibration: valid, affine, pts, placing; edges too unless they belong to a real image (section 7.3)
@@ -293,6 +292,7 @@ applyCalibration
 renderAll
 ├─ show / hide sidebar sections   (table loaded → image set → calibration valid; the sidebar itself is hidden)
 ├─ empty-state, #mapStage and #mapHeader visibility; #instructionLine ← S.instructions or DEFAULT_INSTRUCTIONS
+├─ renderMapInstructions   with ui.instructionsArea: hide #instructionLine, fitStageHeight (ui.fitHeight), place #mapInstructions
 ├─ renderLabels → syncLabelEl
 ├─ #overlay: set viewBox to the image size, remove everything
 ├─ S._speakerStats = null
@@ -330,7 +330,7 @@ loadRemoteExample
 ├─ handleFiles(files)        the same path as a manual drop (5.1)
 └─ useBlankFrame             if no image arrived
 then: loadRemoteSetup → applyVisualizationConfig (5.8)
-then: restoreSession          moves and log saved earlier in this tab (section 16)
+then: forgetSavedSessions     delete work saved by older versions; nothing is restored (section 16)
 ```
 
 Any failed fetch rejects the whole load; the caller writes "Could not load the example dataset." to the hidden sidebar status and "Could not load the dataset…" to `#emptyStateText`, which participants see.
@@ -580,7 +580,8 @@ Keyboard (the `keydown` listener under TOOLTIP & MODAL): `Esc` closes the record
 14. **The sidebar is hidden, not removed.** `renderAll()`, `sizeFor()`, `displaySnapshot()` and others read its inputs (`#baseSize`, `#opacity`, the edge inputs, the encoding menus). Deleting its markup breaks the redraw. The setup file is how its values are set.
 15. **Two kinds of point listener.** A locked point has a `click` listener; any other point has only `mousedown` (`startPointDrag()`), which calls `onPointClick()` itself when the mouse did not move. Adding a `click` listener to draggable points would play the sound twice.
 16. **`markPlaying()` instead of `renderAll()` for the playing ring.** A sound can end during a drag; a full redraw then would replace the element being dragged. Points carry `data-row` for this.
-17. **Saved work is keyed by file name, and checked by fingerprint.** `restoreSession()` applies a save only if its `data` fingerprint equals `S.dataFingerprint` (a hash of the table as loaded), the row count and the X and Y columns match, and then by row position. Any change to the CSV, even with the same file name and size, therefore drops the old save on the next reload (finding R6). A save written before the fingerprint existed has none and is never restored.
+17. **Nothing is saved in the browser, on purpose.** Earlier versions kept the moves in `sessionStorage` and put them back on reload; participants could then see old positions. Do not add saving back: a participant must never see earlier positions. The `beforeunload` warning is the only guard against losing work.
+18. **`#mapInstructions` sizes its font from `#mapZoomWrap.clientWidth`,** which ignores the zoom transform; the transform then scales text and map together. `fitStageHeight()` must run after `#instructionLine` is shown or hidden (it changes where the map starts), which is why `renderMapInstructions()` calls it.
 
 ## 13. The files around the tool
 
@@ -673,7 +674,8 @@ Every function in `plew-map.html`, grouped by the banner it sits under, in sourc
 **PARTICIPANT SESSION**
 - locks: `lockColumn`, `rowLocked`, `lockGlyph`
 - playback: `rowAudioUrl`, `playRowAudio`, `stopRowAudio`, `markPlaying`, `showItemNote`
-- the log and the tab's saved copy: `logSession`, `dataFingerprint`, `sessionKey`, `saveSession`, `restoreSession`, `sessionNeedsDownload`
+- the log: `logSession`, `forgetSavedSessions`, `sessionNeedsDownload`
+- instructions on the map: `renderMapInstructions`, `fitStageHeight`
 - Finish: `uiText`, `renderUiText`, `applyUiText`, `finishDownloadsDone`, `updateFinishGate`, `itemsNotMoved`, `openFinishPanel`, `closeFinishPanel`, `participantCodeConfirmed`, `onParticipantCodeInput`, `confirmParticipantCode`, `participantFileBase`, `buildResultsTable`, `buildResultsFile`, `downloadResultsFile`, `buildSessionLog`
 
 **DEMO DATASETS** — `loadDemoALI`, `loadDemoTOEIC`, `mulberry32`, `showDatasetLoading`, `hideDatasetLoading`, `loadRemoteExample`, `loadRemoteSetup`
@@ -692,7 +694,7 @@ The documents were last checked against this exact version of the tool. The hash
 
 | File | Lines | Blob hash | Verified |
 |------|------:|-----------|----------|
-| `plew-map.html` | 4851 | `50d0976a2835cb869216447610bf804c07b139b9` | 2026-12-17 |
+| `plew-map.html` | 4848 | `8dfe6400a3ef7796839acc2ea42ee9eda478b4de` | 2026-12-17 |
 
 ## 16. The participant page
 
@@ -702,7 +704,7 @@ What this repository changed, in one place. Everything is under the PARTICIPANT 
 
 | Action | Path |
 |--------|------|
-| Open the link | `layouts/_default/study-map.html` sets `PLEW_EXAMPLE` and `PLEW_SETUP` → `loadRemoteExample()` → `loadRemoteSetup()` → `restoreSession()` ([5.7](#57-an-example-page-loads-loadremoteexamplemanifesturl)) |
+| Open the link | `layouts/_default/study-map.html` sets `PLEW_EXAMPLE` and `PLEW_SETUP` → `loadRemoteExample()` → `loadRemoteSetup()` → `forgetSavedSessions()` ([5.7](#57-an-example-page-loads-loadremoteexamplemanifesturl)) |
 | Click a point | `onPointClick()` → `playRowAudio()` |
 | Drag a point | `startPointDrag()`, refused when `rowLocked()`; on release `pushUndoAction()`, `logChange()`, `logSession('move')` |
 | `undo()`, `redo()` (not reachable: **Undo** button hidden, Ctrl/Cmd+Z commented out) | `undo()`, `redo()`, each ending in `logSession()` |
@@ -728,16 +730,15 @@ In `renderAll()` a locked point gets the class `locked`, a `click` listener, and
 
 Failure arrives either as the player's `error` event or as a rejected promise from `itemPlayer.play`; whichever comes first clears `S.playingIndex`, so the other does nothing. `AbortError` (another point was clicked while this one loaded) is ignored. Either way the note says "Sound could not be played" and `play-error` is logged. `ended` calls `stopRowAudio()`. `showItemNote()` places a `div.item-note` in `#mapStage` to the right of the point (to the left if there is no room) and removes it after `ITEM_NOTE_MS`.
 
-### The session log and the tab's saved copy
+### The session log
 
 `S.session` = `{ started, participant, events, lastChange, downloads:{ results } }`, reset by `ingestCSV()`. (A tab saved before the one-file change may also hold `downloads.log`; nothing reads it.)
 
-- `logSession(type, row, extra)` appends `{ time, type, row, item, …extra }` (`row` counts from 1; `item` is `modalTitle(row)`), sets `lastChange` for `move`, `undo` and `redo`, then `saveSession()`.
-- `saveSession()` writes to `sessionStorage` under `sessionKey()` (`SESSION_KEY_PREFIX` + `S.datasetName`): the row count, the table's fingerprint (`data`, from `S.dataFingerprint`), X and Y column names, the rows whose X or Y differ from `S.originalData` as `[index, x, y]`, and `S.session`. Storage errors are swallowed.
-- `restoreSession()` runs once after the dataset and setup load. It applies the save only if the fingerprint, the row count and the X and Y columns match, then calls `classifyColumns()` and `renderAll()`, refills the code box, and logs `reload`.
+- `logSession(type, row, extra)` appends `{ time, type, row, item, …extra }` (`row` counts from 1; `item` is `modalTitle(row)`), sets `lastChange` for `move`, `undo` and `redo`, then `updateFinishGate()`.
+- `forgetSavedSessions()` runs once after the dataset and setup load. It deletes every `sessionStorage` key starting with `SESSION_KEY_PREFIX` (copies saved by earlier versions) and restores nothing.
 - `sessionNeedsDownload()`: there is a `lastChange` and the results file was not downloaded after it. The `beforeunload` listener asks only then.
 
-`sessionStorage` lasts as long as the tab: a reload keeps the work, a new tab starts fresh.
+Nothing is saved: a reload, the Back button or a new tab all start with the CSV's positions and an empty log.
 
 ### Finish
 
@@ -762,6 +763,8 @@ All participant-facing wording that a study needs to change comes from the setup
 | `undo`, `finish` | The two buttons above the map (Undo is hidden) | `Undo`, `Finish` |
 | `finishTitle`, `finishText` | Title and text at the top of the Finish window | `Finish`, "Download the results file and send it…" |
 | `startArea` | Not text: `[x0, y0, x1, y1]`, read by `itemsNotMoved()` | not set (no check) |
+| `instructionsArea`, `instructionsFontSize` | Not text: `[x0, y0, x1, y1]` in background-picture pixels, and a size in the same pixels. `renderMapInstructions()` then hides `#instructionLine` and shows the instructions in `#mapInstructions` (inside `#mapZoomWrap`, under `#overlay`, `pointer-events:none`), placed in percentages of the picture | not set (instructions above the map); 16 |
+| `fitHeight` | Not text: `true` makes `fitStageHeight()` set `#mapStage`'s `max-width` so the whole picture fits between the map's top and the bottom of the window | not set |
 | `notMovedText`, `back` | The warning while items are still in `startArea` (`{count}` is replaced before `renderUiText`), and its button | "{count} of the items have not been moved yet…", `Back to the map` |
 | `participantLabel`, `participantPlaceholder` | Label and empty-box hint of the code box | `Your participant code`, `for example P07` |
 | `codeOk` | The confirm button beside the code box | `OK` |

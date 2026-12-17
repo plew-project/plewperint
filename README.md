@@ -35,7 +35,7 @@ flowchart LR
     C --> D["4. Finish<br/>all items moved? code, then download"]
 ```
 
-Everything runs in the participant's browser. Nothing is uploaded; the participant sends the downloaded results file to the researcher. Work in progress is kept in the browser tab, so a reload does not lose it.
+Everything runs in the participant's browser. Nothing is uploaded; the participant sends the downloaded results file to the researcher. Nothing is saved in the browser: a reload starts fresh, and the browser warns before a reload or leaving if the moves are not yet downloaded.
 
 The step-by-step version, with tables of which file does what and what the participant sends back, is on the **How it works** page: open [`how-it-works.html`](how-it-works.html) in a browser, or go to `/how-it-works/` on the site.
 
@@ -52,7 +52,7 @@ flowchart LR
         ex["loadRemoteExample<br/>fetch the listed files"]
         hf["handleFiles → ingestCSV<br/>parse, classify columns"]
         set["applyVisualizationConfig<br/>the setup file"]
-        rs["restoreSession<br/>moves saved in this tab"]
+        rs["forgetSavedSessions<br/>nothing kept: start fresh"]
     end
     S[("State S<br/>table, position, look,<br/>view, moves, session log")]
     R["renderAll()"]
@@ -127,4 +127,4 @@ The example pages copied from Maplew (`content/examples/`, `static/examples/`) a
 | "No dataset loaded" | The page was opened from disk. Use `hugo server`, or the published link |
 | Only "Plewperint" on the page | That is the start page. Add the page name to the address, for example `/g1-map1/` |
 | "Could not load the dataset" | A file named in the page's file in `content/` or in the manifest is missing or misspelled. `node tools/checks/code-health.js` lists which |
-| A participant's earlier moves reappear | Work is kept per browser tab. Open the page in a new tab to start fresh |
+| A participant's earlier moves reappear | Should not happen any more: nothing is saved in the browser. If it does, the page is an old copy: reload it once the new version is published |

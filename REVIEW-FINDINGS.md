@@ -31,11 +31,11 @@ For a picture of how the pieces fit together, see the [How it works](how-it-work
 | [R3](#r3-copied-examples-still-in-the-repository) | The seven copied example pages and their files are still in the repository | Clean-up | About 150 files, unlinked | Small |
 | [R4](#r4-unreachable-editor-code) | The record window, transcript viewer, sidebar and demos are unreachable but still in `plew-map.html` | Clean-up | A larger file to read and maintain | Large |
 | [R5](#r5-points-under-the-zoom-bar-or-legend-cannot-be-clicked) | Points under the zoom controls or the on-map legend cannot be clicked | Bug | A participant must zoom, pan or move the legend first | Small |
-| [R6](#r6-saved-work-is-matched-by-file-name-and-row-count) | Saved work in a tab is matched to the table by file name and row count only | Bug | **Fixed.** Was: moves made on the mock g1-map1 came back on the real one after a reload | Small |
+| [R6](#r6-saved-work-is-matched-by-file-name-and-row-count) | Saved work in a tab could bring back old positions | Bug | **Fixed: nothing is saved any more.** A participant reloading a map saw their earlier squares | Small |
 | [R7](#r7-results-are-sent-by-hand) | Results reach the researcher only by the participant sending their files | Planned | Depends on participants; email delivery is planned | Medium |
 | [R8](#r8-the-tool-file-is-still-called-plew-maphtml) | The tool file could be renamed `plewperint.html` | Possible | Name only; 55 mentions in 15 files | Small |
-| [R9](#r9-long-instructions-push-the-map-down) | The study pages' long instructions push the map below the fold | Planned | Participants scroll to see the bottom row; a plan for an instructions window is written | Small |
-| [R10](#r10-two-files-per-page-four-per-participant) | Two files per page, four per participant | Planned | **Fixed** (one JSON file per page); the setup files' wording still says 2 or 4 files | Small to medium |
+| [R9](#r9-long-instructions-push-the-map-down) | The study pages' long instructions pushed the map below the fold | Planned | **Fixed:** the instructions are on the map, and the map fits the window | Small |
+| [R10](#r10-two-files-per-page-four-per-participant) | Two files per page, four per participant | Planned | **Fixed** (one JSON file per page; the wording was brought in line in December 2026) | Small to medium |
 | [R11](#r11-the-completion-keyword-can-be-read-from-the-pages-files) | The completion keyword can be read from the page's files | Note | A light check, not proof | — |
 | [R12](#r12-some-messages-are-english-only) | A few short messages are English only | Partly fixed | Only the loading messages remain | Small |
 | [R13](#r13-the-participant-code-is-typed-on-each-page) | The participant code is typed again on map 2 | Note | One more step for the participant | Small |
@@ -311,6 +311,8 @@ The zoom controls sit over the top-right corner of the map and the on-map legend
 
 **Fixed, December 2026.** It happened for real: g1-map1 kept its file name (`g1-map1.csv`), its 8 rows and its `x`/`y` columns when the mock data were replaced by the real data, so in a tab used for testing the mock version, a reload put squares C and D at their old mock-board positions (946, 209 and 1051, 209), up among the top figures of the new, larger board. The save now carries `dataFingerprint()`, a hash of the table as loaded (`S.dataFingerprint`), and `restoreSession()` restores only onto a table with the same fingerprint. Saves written before the fix have no fingerprint and are not restored. Check: `R6-reload-changed-data` (rows 1 and 2 swapped under the same name: nothing restored; unchanged table: restored).
 
+**Superseded, December 2026: nothing is saved any more.** Even with the fingerprint, a reload of the same map put the participant's squares back where they had left them (seen on the live g2-map1), and the team does not want a participant ever to see earlier positions. `saveSession()`, `restoreSession()` and the fingerprint were removed; `forgetSavedSessions()` deletes any copy an older version left in the tab. The browser's warning before a reload or leaving, with moves not yet downloaded, is the only guard against lost work. Checks: `PART-reload-starts-fresh`, `PART-study-reload-fresh` (both fail on the previous version).
+
 ### R7. Results are sent by hand
 
 The participant downloads the results file (final table and log in one JSON file, see R10) and sends it. Planned: send it to an email address (or another collection point) from the **Finish** window. That needs a server or a form service, and decisions about consent and storage, so it was left out of this change. `buildResultsFile()` already produces the payload. **Planned.**
@@ -335,6 +337,8 @@ The study pages' instructions are 11 to 13 lines (English, a blank line, Japanes
 4. `renderAll()` writes `instructionsShort` instead of `S.instructions` into `#instructionLine` when the mode is `"window"`.
 
 Possible conflicts: none with the map, legend or zoom bar (the overlay sits above them like the Finish window, outside the SVG, so the `SMOKE` hashes do not change). `PART-page-chrome` reads the instruction line and needs no change for `"line"` pages. Two overlays must never be open together: `openFinishPanel()` should call `closeInstructions()`. About 40 lines plus two checks. **Planned, not built.**
+
+**Fixed, December 2026, another way.** The instructions are shown on the map itself, in the grey middle cell above the orange squares (`ui.instructionsArea`, `ui.instructionsFontSize`), and zoom with the map; the squares are in one row along the bottom of that cell. With `ui.fitHeight` the whole map fits the window's height, so the page never scrolls, which also ends the awkward switch from scrolling the page to zooming the map. The text is small at the normal view; participants zoom in to read it. The window plan above was not used. Check: `PART-instructions-on-map`.
 
 ### R10. Two files per page, four per participant
 
@@ -361,7 +365,7 @@ The setup file's `ui` covers the buttons and the Finish window's text, but not: 
 
 ### R13. The participant code is typed on each page
 
-The code is stored per page (with that page's saved work), so a participant types it again on map 2. Map 2 could fill it in from map 1's saved copy in the same tab, or from a shared `sessionStorage` key. **Note.**
+The code is kept per page, so a participant types it again on map 2. Since nothing is saved in the browser any more (R6), map 2 cannot fill it in from map 1. **Note.**
 
 ### R14. Mock boards' titles showed a broken character
 

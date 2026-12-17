@@ -334,35 +334,35 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
     const ok = o.rows === 40 && o.pts === 40 && o.inFrame === 40 && o.locked === 5 && o.padlocks === 5 && o.enc === 'standard/match/language' && o.instructions && o.legendInputs === 0 && !o.empty;
     return { ok, observed:{ ...rest, svg:hash(svg) } };
   });
-  await check('PART-reload-keeps-work', 'moves and the log survive a reload of the tab; the participant code too', async (open)=>{
+  // Nothing is kept between visits: a reload, Back, or a return to a map starts with every item where the CSV puts it.
+  // Earlier versions restored moves from sessionStorage; a participant could see old positions again (December 2026).
+  await check('PART-reload-starts-fresh', 'a reload restores no moves, no log and no code, and deletes any copy saved by an earlier version', async (open)=>{
     const p = await open(STUDY_BOOT); await waitExample(p);
     const idx = await p.evaluate(()=>S.data.findIndex(r=>!rowLocked(r)));
     await drag(p, idx, 70, 40);
     await p.evaluate(()=>{ const i = document.getElementById('participantCode'); i.value = 'P07'; i.dispatchEvent(new Event('input')); });
-    const before = await p.evaluate((i)=>[S.data[i].F2_lobanov, S.data[i].F1_lobanov].join(','), idx);
+    const movedBefore = await p.evaluate(()=>S.data.filter((r, j)=>r.F2_lobanov !== S.originalData[j].F2_lobanov).length);
+    // what an earlier version would have saved for this table: one row moved
+    await p.evaluate((i)=>{ sessionStorage.setItem(SESSION_KEY_PREFIX + S.datasetName, JSON.stringify({ rows:S.data.length, locX:S.locX, locY:S.locY,
+      moved:[[i, '0.5', '0.5']], session:{ started:null, participant:'P07', events:[{ type:'move' }], lastChange:'x', downloads:{} } })); }, idx);
     await p.reload(); await waitExample(p);
-    const o = await p.evaluate((i)=>({ pos:[S.data[i].F2_lobanov, S.data[i].F1_lobanov].join(','), log:S.session.events.map(e=>e.type).join(','),
-      code:document.getElementById('participantCode').value, moved:S.data.filter((r, j)=>r.F2_lobanov !== S.originalData[j].F2_lobanov).length }), idx);
-    return { ok:o.pos === before && o.log === 'move,reload' && o.code === 'P07' && o.moved === 1, observed:{ same:o.pos === before, log:o.log, code:o.code, moved:o.moved } };
+    const o = await p.evaluate(()=>({ moved:S.data.filter((r, j)=>r.F2_lobanov !== S.originalData[j].F2_lobanov || r.F1_lobanov !== S.originalData[j].F1_lobanov).length,
+      log:S.session.events.map(e=>e.type).join(','), code:document.getElementById('participantCode').value,
+      saved:Object.keys(sessionStorage).filter(k=>k.startsWith(SESSION_KEY_PREFIX)).length }));
+    o.movedBefore = movedBefore;
+    return { ok:movedBefore === 1 && o.moved === 0 && o.log === '' && o.code === '' && o.saved === 0, observed:o };
   });
-  // R6: a save from an earlier version of the table (same file name, same row count, same X and Y columns) must not
-  // be put onto the new rows. Seen on g1-map1: moves made on the mock board came back on the real one.
-  await check('R6-reload-changed-data', 'a reload after the table changed under the same name and size restores nothing; an unchanged table still restores', async (open)=>{
-    const p = await open(STUDY_BOOT); await waitExample(p);
-    let variant = false;
-    const original = fs.readFileSync(path.join(ROOT, 'static', 'dataset', 'study.csv'), 'utf8');
-    const lines = original.split('\n'), swapped = [lines[0], lines[2], lines[1], ...lines.slice(3)].join('\n');   // rows 1 and 2 swapped: same name, size and columns
-    await p.route('**/dataset/study.csv', route=>variant ? route.fulfill({ status:200, contentType:'text/csv', body:swapped }) : route.continue());
-    const idx = await p.evaluate(()=>S.data.findIndex(r=>!rowLocked(r)));
-    await drag(p, idx, 70, 40);
-    const state = ()=>p.evaluate(()=>({ moved:S.data.filter((r, j)=>r.F2_lobanov !== S.originalData[j].F2_lobanov || r.F1_lobanov !== S.originalData[j].F1_lobanov).length,
-      log:S.session.events.map(e=>e.type).join(',') }));
+  await check('PART-study-reload-fresh', 'on g2-map1, moving every square, downloading and reloading the tab shows all squares back at their start', async (open)=>{
+    const p = await open(`window.PLEW_HUGO=true;window.PLEW_EXAMPLE='static/g2-map1/manifest.json';window.PLEW_SETUP='static/g2-map1/plew-setup-g2-map1.json';`); await waitExample(p);
+    await drag(p, 0, 300, -300);
+    await p.evaluate(()=>{ S.data.filter(r=>!rowLocked(r)).forEach((r, i)=>{ r[S.locX] = String(100 + i * 280); r[S.locY] = '300'; }); renderAll(); });
+    await p.click('#finishBtn'); await p.fill('#participantCode', 'P1'); await p.click('#participantCodeOk');
+    await Promise.all([p.waitForEvent('download'), p.click('#downloadResultsBtn')]);
+    const atStart = ()=>p.evaluate(()=>S.data.filter(r=>!rowLocked(r)).filter((r, j)=>r.x === S.originalData[S.data.indexOf(r)].x && r.y === S.originalData[S.data.indexOf(r)].y).length);
+    const before = await atStart();
     await p.reload(); await waitExample(p);
-    const same = await state();
-    variant = true; await p.reload(); await waitExample(p);
-    const changed = await state();
-    const o = { same, changed };
-    return { ok:same.moved === 1 && same.log === 'move,reload' && changed.moved === 0 && changed.log === '', observed:o };
+    const after = await atStart();
+    return { ok:before === 0 && after === 8, observed:{ squaresAtStartBefore:before, squaresAtStartAfterReload:after } };
   });
   await check('R15-tooltip-hint', 'hovering a study item shows its ID and a sound icon, no click instructions and none of the answer (desc::) columns', async (open)=>{
     const p = await open(`window.PLEW_HUGO=true;window.PLEW_EXAMPLE='static/g1-map1/manifest.json';window.PLEW_SETUP='static/g1-map1/plew-setup-g1-map1.json';`); await waitExample(p);
@@ -494,6 +494,48 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
         && !o.english && o.sentence === (pg.endsWith('map1') ? 'gave up the attempt' : 'obliged to confess') && o.startArea === '800,630,1600,1150')
       && out['g1-map1'].next === '../g1-map2/' && out['g2-map1'].next === '../g2-map2/' && out['g1-map2'].keyword === 'plewperint' && out['g2-map2'].keyword === 'blueprint' && !out['g1-map2'].next && !out['g2-map2'].next;
     return { ok, observed:{ sets, files, pages:out } };
+  });
+  await check('PART-instructions-on-map', 'with ui.instructionsArea the instructions sit on the map (middle cell of a study board), not above it; they zoom with the map; with ui.fitHeight the page does not scroll', async (open)=>{
+    const p = await open(`window.PLEW_HUGO=true;window.PLEW_EXAMPLE='static/g1-map2/manifest.json';window.PLEW_SETUP='static/g1-map2/plew-setup-g1-map2.json';`); await waitExample(p);
+    await p.waitForTimeout(200);
+    const read = ()=>p.evaluate(()=>{
+      const box = document.getElementById('mapInstructions'), r = box.getBoundingClientRect(), img = document.getElementById('bgImage').getBoundingClientRect();
+      const k = img.width / S.imgW, a = S.ui.instructionsArea;
+      const sq = [...document.querySelectorAll('#overlay .pt-shape.draggable')].map(e=>e.getBoundingClientRect());
+      return { shown:getComputedStyle(box).display !== 'none', header:getComputedStyle(document.getElementById('instructionLine')).display,
+        same:box.textContent === S.instructions, height:r.height,
+        placed:Math.abs(r.left - img.left - a[0] * k) < 2 && Math.abs(r.top - img.top - a[1] * k) < 2 && Math.abs(r.width - (a[2] - a[0]) * k) < 2,
+        inStart:a[0] >= S.ui.startArea[0] && a[1] >= S.ui.startArea[1] && a[2] <= S.ui.startArea[2] && a[3] <= S.ui.startArea[3],
+        fits:box.scrollHeight <= box.clientHeight + 1, clearOfSquares:sq.every(q=>q.top >= r.bottom - 1),
+        scrolls:document.documentElement.scrollHeight > innerHeight + 1 };
+    });
+    const fit = await read();
+    await p.evaluate(()=>mapZoomBy(2)); await p.waitForTimeout(150);
+    const zoomed = await read();
+    const plain = await open(); await partLoad(plain);
+    const other = await plain.evaluate(()=>({ box:getComputedStyle(document.getElementById('mapInstructions')).display, header:getComputedStyle(document.getElementById('instructionLine')).display }));
+    const o = { fit, zoomedHeight:Math.round(zoomed.height), other };
+    const ok = fit.shown && fit.header === 'none' && fit.same && fit.placed && fit.inStart && fit.fits && fit.clearOfSquares && !fit.scrolls
+      && zoomed.height > fit.height * 1.9 && other.box === 'none' && other.header !== 'none';
+    return { ok, observed:o };
+  });
+  await check('STUDY-scoring-key', 'scoring-key.csv agrees with every page: one row per figure plus the start area, the right square for each figure, both windows, cells tiling the board', async ()=>{
+    const readCsv = (f)=>{ const [h, ...rows] = fs.readFileSync(f, 'utf8').trim().split('\n').map(l=>l.split(','));
+      return rows.map(r=>Object.fromEntries(h.map((k, i)=>[k, r[i]]))); };
+    const key = readCsv(path.join(ROOT, 'scoring-key.csv'));
+    const out = {};
+    for (const pg of ['g1-map1', 'g1-map2', 'g2-map1', 'g2-map2']){
+      const rows = key.filter(r=>r.page === pg), items = readCsv(path.join(ROOT, 'static', pg, `${pg}.csv`)).filter(r=>r.kind === 'recording');
+      const layout = readCsv(path.join(ROOT, 'static', pg, `${pg}-layout.csv`));
+      const area = rows.reduce((t, r)=>t + (r.cell_x1 - r.cell_x0) * (r.cell_y1 - r.cell_y0), 0);
+      out[pg] = { rows:rows.length,
+        squares:items.every(it=>rows.some(r=>r.figure === it['desc::correct_figure'] && r.correct_square === it.ID && r.stimulus === it['desc::stimulus'] && r.square_start_x === it.x && r.square_start_y === it.y)),
+        layout:layout.every(l=>rows.some(r=>r.figure === l.figure && r.picture_x0 === l.x0 && r.picture_y1 === l.y1 && r.cell_x0 === l.cell_x0 && r.cell_y1 === l.cell_y1)),
+        pictureInCell:rows.every(r=>+r.picture_x0 >= +r.cell_x0 && +r.picture_y0 >= +r.cell_y0 && +r.picture_x1 <= +r.cell_x1 && +r.picture_y1 <= +r.cell_y1),
+        tiles:area === 2400 * (1670 - 110) };
+    }
+    const ok = key.length === 36 && Object.values(out).every(o=>o.rows === 9 && o.squares && o.layout && o.pictureInCell && o.tiles);
+    return { ok, observed:out };
   });
   await check('PART-load-failure-message', 'a dataset that cannot be loaded says so on the page itself, not only in the hidden sidebar', async (open)=>{
     const p = await open(`window.PLEW_HUGO=true;window.PLEW_EXAMPLE='/__fixture/missing/manifest.json';`);

@@ -11,15 +11,17 @@ Writes, in the same folder:
     <page>.csv                  the items the page loads (orange squares; blue hum circles on new-wave pages)
     <page>-layout.csv           where each figure is on the board, for scoring (not loaded by the page)
     manifest.json               the files the page fetches
-and sets "calib", "labels.title" and "ui.startArea" in plew-setup-<page>.json (everything else in that file is left as it is).
+and, at the repository root, scoring-key.csv: every page's figure windows in one table (see STUDY-LAYOUT.md);
+and sets "calib", "labels.title", "ui.startArea", "ui.instructionsArea",
+"ui.instructionsFontSize" and "ui.fitHeight" in plew-setup-<page>.json (everything else in that file is left as it is).
 
 The order of figures and squares is random but fixed: it comes from SEED, so running this again gives the same
-boards. Both pages that use the same sentence set get the same order. Needs Pillow, and the IPAGothic font for the
-label in the middle cell (Debian/Ubuntu: fonts-ipafont-gothic).
+boards. Both pages that use the same sentence set get the same order. Needs Pillow. The instructions are not drawn
+into the picture: the page shows them as text in the middle cell (ui.instructionsArea).
 """
 import csv, json, random
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
 SEED = 20261216
@@ -49,10 +51,13 @@ PAD_X, PAD_Y = (CELL_W - FIG_W) // 2, (CELL_H - FIG_H) // 2
 # scoring only (layout CSV): they are not drawn on the board.
 CLOCKWISE = [(0, 0), (1, 0), (2, 0), (2, 1), (2, 2), (1, 2), (0, 2), (0, 1)]
 LETTERS = 'ABCDEFGH'
-SQUARE_X = [948, 1116, 1284, 1452]           # 4 x 2 grid inside the middle cell
-SQUARE_Y = [TOP + 760, TOP + 920]
+# The middle cell holds the instructions (live text, drawn by the page in INSTRUCTIONS_AREA) above one row of
+# 8 squares along its bottom.
+SQUARE_X = [870 + 94 * i for i in range(8)]   # A-H left to right
+SQUARE_Y = TOP + 990
+INSTRUCTIONS_AREA = [848, TOP + 560, 1552, TOP + 910]   # board px; ends above the squares
+INSTRUCTIONS_FONT = 15                                  # board px
 
-FONT_JA = '/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf'
 
 
 def orders(set_name):
@@ -106,7 +111,6 @@ def build(page):
     mx, my = CELL_W, TOP + CELL_H
     d.rounded_rectangle([mx + 20, my + 20, mx + CELL_W - 20, my + CELL_H - 20], radius=28,
                         outline='#adb5bd', width=3, fill='#e9ecef')
-    d.text((mx + CELL_W / 2, my + 85), '英語の音声', fill='#868e96', font=ImageFont.truetype(FONT_JA, 30), anchor='mm')
     layout.append({'page': page, 'group': group, 'map': mapno, 'style': style, 'sentence_set': set_name,
                    'figure': 0, 'stimulus': '', 'figure_file': '',
                    'x0': mx, 'y0': my, 'x1': mx + CELL_W, 'y1': my + CELL_H,
@@ -114,7 +118,7 @@ def build(page):
 
     for stim, letter in sorted(letter_of.items(), key=lambda kv: kv[1]):
         i = LETTERS.index(letter)
-        rows.append({'ID': letter, 'kind': 'recording', 'x': SQUARE_X[i % 4], 'y': SQUARE_Y[i // 4],
+        rows.append({'ID': letter, 'kind': 'recording', 'x': SQUARE_X[i], 'y': SQUARE_Y,
                      'desc::stimulus': stim, 'desc::correct_figure': figure_of[stim],
                      'med::audio': f'{stim}.wav', 'lock::locked': ''})
 
@@ -142,12 +146,36 @@ def build(page):
     setup['labels']['title'] = ''
     # the middle cell, where the squares start: Finish warns while any square is still inside it
     setup.setdefault('ui', {})['startArea'] = [mx, my, mx + CELL_W, my + CELL_H]
+    # the instructions are shown in the middle cell, on the map, instead of above it
+    setup['ui']['instructionsArea'] = INSTRUCTIONS_AREA
+    setup['ui']['instructionsFontSize'] = INSTRUCTIONS_FONT
+    setup['ui']['fitHeight'] = True       # the whole board in the window: no page scrolling
     setup['columnVisibility'] = {h: True for h in fields}
     setup['columnRecordOrder'] = fields
     setup_path.write_text(json.dumps(setup, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     print(f'{page}: {len(rows)} squares, {len(hums)} hums, board {BOARD_W}x{BOARD_H}')
+    square_of = {r['desc::correct_figure']: r['ID'] for r in rows}
+    return [{'page': l['page'], 'group': l['group'], 'map': l['map'], 'style': l['style'], 'sentence_set': l['sentence_set'],
+             'figure': l['figure'], 'stimulus': l['stimulus'] or '(start area)',
+             'correct_square': square_of.get(l['figure'], ''),
+             'square_start_x': next((r['x'] for r in rows if r['ID'] == square_of.get(l['figure'])), ''),
+             'square_start_y': next((r['y'] for r in rows if r['ID'] == square_of.get(l['figure'])), ''),
+             'picture_x0': l['x0'], 'picture_y0': l['y0'], 'picture_x1': l['x1'], 'picture_y1': l['y1'],
+             'cell_x0': l['cell_x0'], 'cell_y0': l['cell_y0'], 'cell_x1': l['cell_x1'], 'cell_y1': l['cell_y1'],
+             'figure_file': l['figure_file'], 'hum_audio': l['hum_audio']}
+            for l in sorted(layout, key=lambda r: r['figure'])]
+
+
+def write_scoring_key(rows):
+    """scoring-key.csv at the repository root: every page's figure windows in one table, for the researchers."""
+    with open(ROOT / 'scoring-key.csv', 'w', newline='', encoding='utf-8') as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator='\n')
+        w.writeheader(); w.writerows(rows)
+    print(f'scoring-key.csv: {len(rows)} rows')
 
 
 if __name__ == '__main__':
+    key = []
     for p in PAGES:
-        build(p)
+        key += build(p)
+    write_scoring_key(key)
