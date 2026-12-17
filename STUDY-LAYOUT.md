@@ -15,7 +15,7 @@ Set A is test sentence A by 7 speakers, set B test sentence B by 7 speakers; eve
 
 ## The board
 
-Each page shows one picture, `static/<page>/<page>-board.png`, **2400 × 1670 pixels**: an empty band 110 px high across the top (it keeps the map's zoom controls clear of the figures), then a 3 × 3 grid of 800 × 520 cells. The middle cell holds the 8 orange squares at the start; the other 8 cells hold the figures, numbered **1 to 8 clockwise from the top left**:
+Each page shows one picture, `static/<page>/<page>-board.png`, **2400 × 1670 pixels**: an empty band 110 px high across the top (it keeps the map's zoom controls clear of the figures), then a 3 × 3 grid of 800 × 520 cells. The middle cell, labelled 英語の音声, holds the 8 orange squares at the start; the other 8 cells hold the figures, numbered **1 to 8 clockwise from the top left**. The numbers are for scoring only: they are not drawn on the board, so participants do not see them.
 
 ```
  1  2  3
@@ -26,6 +26,8 @@ Each page shows one picture, `static/<page>/<page>-board.png`, **2400 × 1670 pi
 **Coordinates.** Every `x`, `y` in the study's files is in board pixels: `x` from the left edge, `y` from the top edge, downwards. The page's calibration is exactly that (`L 0, R 2400, T 0, B 1670`), so a value in the results is a position on the board picture, no conversion needed.
 
 **Which figure is which** is random but fixed. It comes from `SEED` in `tools/study/make-study-boards.py`; running the script again gives the same boards. The script also makes sure no square's letter matches its figure's number (A is never on figure 1, B never on 2, and so on).
+
+**The start area and Finish.** The script also writes the middle cell into each setup file as `ui.startArea` (`[800, 630, 1600, 1150]`). When the participant presses **終了** (Finish) while any orange square is still inside it, the page shows only a warning with the number of squares left and a button back to the map. The participant code box and the download appear once all 8 squares have left the middle. The page does not check that each figure has exactly one square; scoring shows that (see below).
 
 ## The files, per page (`static/<page>/`)
 
@@ -42,7 +44,7 @@ Each page shows one picture, `static/<page>/<page>-board.png`, **2400 × 1670 pi
 
 | Column | Meaning |
 |---|---|
-| `ID` | `A`–`H` for the orange squares, `hum 1`–`hum 8` for the hum circles. This is what participants see when they hover. |
+| `ID` | `A`–`H` for the orange squares, `hum 1`–`hum 8` for the hum circles. This is what participants see when they hover (so a hum circle's hover text shows its figure number). |
 | `kind` | `recording` (orange square, movable) or `hum` (blue circle, locked) |
 | `x`, `y` | Position on the board. In the page's own CSV: the starting position. In a participant's results: where they left it. |
 | `desc::stimulus` | The stimulus: `Ta1`, `Du5`, … |

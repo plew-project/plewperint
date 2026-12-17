@@ -32,10 +32,10 @@ flowchart LR
     A["1. Open the link<br/>the dataset loads"] --> B["2. Listen<br/>click an item"]
     B --> C["3. Move<br/>drag items; locked ones stay"]
     C --> B
-    C --> D["4. Finish<br/>download results CSV and log"]
+    C --> D["4. Finish<br/>all items moved? code, then download"]
 ```
 
-Everything runs in the participant's browser. Nothing is uploaded; the participant sends the two downloaded files to the researcher. Work in progress is kept in the browser tab, so a reload does not lose it.
+Everything runs in the participant's browser. Nothing is uploaded; the participant sends the downloaded results file to the researcher. Work in progress is kept in the browser tab, so a reload does not lose it.
 
 The step-by-step version, with tables of which file does what and what the participant sends back, is on the **How it works** page: open [`how-it-works.html`](how-it-works.html) in a browser, or go to `/how-it-works/` on the site.
 
@@ -57,9 +57,9 @@ flowchart LR
     S[("State S<br/>table, position, look,<br/>view, moves, session log")]
     R["renderAll()"]
     subgraph OUT["Outputs"]
-        svg["Items on the map<br/>padlock on locked ones"]
+        svg["Items on the map<br/>locked ones do not move"]
         play["Click: play the sound"]
-        fin["Finish: results CSV + log"]
+        fin["Finish: one results file"]
     end
     start --> ex --> hf --> S
     ex --> set --> S

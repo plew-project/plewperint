@@ -179,7 +179,7 @@ td:first-child { color:var(--fg); }
         <div class="cols3">
           <div><h4>The participant does</h4><ul><li><b>Click</b> an item: its sound plays and a yellow ring marks it.</li><li><b>Click it again</b>: the sound stops.</li><li><b>Click another item</b>: that one plays instead.</li></ul></div>
           <div><h4>Maplew does</h4><ul><li>Plays the file named in the row's <code>med::</code> audio column, through one shared player.</li><li>Writes each play into the session log.</li></ul></div>
-          <div><h4>Good to know</h4><ul><li>An item with no sound shows <b>No sound</b> beside it for two seconds.</li><li>A sound that cannot be loaded shows <b>Sound could not be played</b>.</li><li>Locked items play too.</li></ul></div>
+          <div><h4>Good to know</h4><ul><li>An item with no sound shows <b>No sound</b> beside it for two seconds.</li><li>A sound that cannot be loaded shows <b>Sound could not be played</b>. The setup file can give both notes in another language.</li><li>Locked items play too.</li></ul></div>
         </div>
       </div>
 
@@ -189,17 +189,17 @@ td:first-child { color:var(--fg); }
         <div class="cols3">
           <div><h4>The participant does</h4><ul><li><b>Drag</b> an item to move it.</li><li>There is no undo: no <b>Undo</b> button and no Ctrl+Z. To change a move, drag the item again.</li></ul></div>
           <div><h4>Maplew does</h4><ul><li>Turns the new screen position back into data values and writes them into the row.</li><li>Logs each move: where it came from and where it went.</li><li>Saves the work in the browser tab after every move.</li></ul></div>
-          <div><h4>Good to know</h4><ul><li>A padlock marks a locked item. It cannot be dragged; only a change to the CSV unlocks it.</li><li>A reload keeps the moves, unless the researcher changed the page's data in the meantime: then the page starts fresh. Closing the tab ends the session, so participants should download first.</li><li>Dragging needs a mouse or trackpad for now; on a touch screen a tap plays the sound but items cannot be dragged.</li></ul></div>
+          <div><h4>Good to know</h4><ul><li>A locked item cannot be dragged; only a change to the CSV unlocks it. Nothing marks it as locked on the map.</li><li>A reload keeps the moves, unless the researcher changed the page's data in the meantime: then the page starts fresh. Closing the tab ends the session, so participants should download first.</li><li>Dragging needs a mouse or trackpad for now; on a touch screen a tap plays the sound but items cannot be dragged.</li></ul></div>
         </div>
       </div>
 
       <div class="step-panel" id="step-4" role="tabpanel" aria-labelledby="tab-4">
         <h3>4 · Finish</h3>
-        <p><b>Finish</b> opens a small window with a box for the participant code and two download buttons.</p>
+        <p><b>Finish</b> opens a small window with a box for the participant code and, once the code is confirmed, one download button.</p>
         <div class="cols3">
-          <div><h4>The participant does</h4><ul><li>Types their participant code.</li><li>Presses <b>Download results</b>.</li><li>Sends the file to the researcher.</li></ul></div>
-          <div><h4>Maplew does</h4><ul><li>Names the file after the code and the page, for example <code>P07-g1-map1-results.json</code>.</li><li>Once the file is downloaded, shows what the setup file says comes next: on a map-1 page the link to map 2, on a map-2 page the completion keyword. A later move hides it again until the file is downloaded again.</li><li>Puts the final positions with the calibration, and the log, into the one file. <code>tools/study/results-to-csv.py</code> turns it back into a results CSV and a log.</li></ul></div>
-          <div><h4>Good to know</h4><ul><li>The window can be closed and the work continued; download again at the end.</li><li>Leaving the page with moves that are not yet in both downloads asks first.</li></ul></div>
+          <div><h4>The participant does</h4><ul><li>Types their participant code and presses <b>OK</b> (or Enter). Without a code there is no download button.</li><li>Presses <b>Download results</b>.</li><li>Sends the file to the researcher.</li></ul></div>
+          <div><h4>Maplew does</h4><ul><li>If the setup gives a start area (<code>ui.startArea</code>), first counts the movable items still inside it. While any are, the window shows only a warning with the count and a way back to the map.</li><li>Names the file after the code and the page, for example <code>P07-g1-map1-results.json</code>.</li><li>Once the file is downloaded, shows what the setup file says comes next: on a map-1 page the link to map 2, on a map-2 page the completion keyword. A later move hides it again until the file is downloaded again.</li><li>Puts the final positions with the calibration, and the log, into the one file. <code>tools/study/results-to-csv.py</code> turns it back into a results CSV and a log.</li></ul></div>
+          <div><h4>Good to know</h4><ul><li>The window can be closed and the work continued; download again at the end.</li><li>Leaving the page with moves that are not yet in a download asks first.</li><li>The check for unmoved items runs only when <b>Finish</b> is pressed, not while the participant works.</li></ul></div>
         </div>
       </div>
     </div>

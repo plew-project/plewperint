@@ -266,13 +266,13 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
     });
     return { ok:o.sidebar && o.toggle && o.sizes && !o.collapsed && o.editable === 0 && o.rows === 4 && o.dataset === 'part.csv' && o.bar && o.instructions, observed:o };
   });
-  await check('PART-lock-column', 'lock:: is its own role: never an encoding, not in the tooltip; TRUE locks, "no" and blank do not', async (open)=>{
+  await check('PART-lock-column', 'lock:: is its own role: never an encoding, not in the tooltip; TRUE locks, "no" and blank do not; no padlock is shown', async (open)=>{
     const p = await open(); await partLoad(p);
     const o = await p.evaluate(()=>({ role:S.cols['lock::locked'].role, candidates:encCandidates().includes('lock::locked'), tooltip:excludeFromTooltip('lock::locked'),
-      locked:S.data.map(rowLocked).join(','), padlocks:document.querySelectorAll('#overlay .pt-lock').length,
+      locked:S.data.map(rowLocked).join(','), padlocks:[...document.querySelectorAll('#overlay .pt-lock')].filter(e=>getComputedStyle(e).display !== 'none').length,
       classes:[...document.querySelectorAll('#overlay .pt-shape')].map(e=>e.classList.contains('locked') ? 'L' : e.classList.contains('draggable') ? 'D' : '?').join(''),
       upper:(()=>{ const pp = parsePrefix('LOCK::fixed'); return pp && pp.type; })() }));
-    return { ok:o.role === 'lock' && !o.candidates && o.tooltip && o.locked === 'false,false,true,false' && o.padlocks === 1 && o.classes === 'DDLD' && o.upper === 'lock', observed:o };
+    return { ok:o.role === 'lock' && !o.candidates && o.tooltip && o.locked === 'false,false,true,false' && o.padlocks === 0 && o.classes === 'DDLD' && o.upper === 'lock', observed:o };
   });
   await check('PART-click-plays', 'a click plays the item\'s sound with no record window; a second click stops it; another item takes over', async (open)=>{
     const p = await open(); await partLoad(p);
@@ -378,8 +378,9 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
     const moved = await xy(p, 0);
     await p.click('#finishBtn');
     const panel = await p.evaluate(()=>document.getElementById('finishOverlay').classList.contains('active'));
-    const buttons = await p.evaluate(()=>document.querySelectorAll('#finishOverlay .btn-row button').length);
-    await p.fill('#participantCode', 'P 07/x');
+    const buttons = await p.evaluate(()=>document.querySelectorAll('#finishAfterCode .btn-row button').length);
+    const hiddenBefore = await p.evaluate(()=>getComputedStyle(document.getElementById('finishAfterCode')).display === 'none');
+    await p.fill('#participantCode', 'P 07/x'); await p.click('#participantCodeOk');
     const warnBefore = await p.evaluate(()=>sessionNeedsDownload());
     const [d1] = await Promise.all([p.waitForEvent('download'), p.click('#downloadResultsBtn')]);
     const warnAfter = await p.evaluate(()=>sessionNeedsDownload());
@@ -389,9 +390,42 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
     const closed = await p.evaluate(()=>!document.getElementById('finishOverlay').classList.contains('active'));
     const o = { panel, buttons, name:d1.suggestedFilename(), version:file.version, header:(res.headers || []).join(','), rows:(res.rows || []).length,
       rowA:[rowA['loc::x'], rowA['loc::y']].join(',') === moved, lock:'lock::locked' in rowA, calib:!!(res.calib && res.calib.mode),
-      participant:log.participant, events:(log.events || []).map(e=>e.type).join(','), warn:[warnBefore, warnAfter].join(','), closed };
+      participant:log.participant, events:(log.events || []).map(e=>e.type).join(','), warn:[warnBefore, warnAfter].join(','), closed, hiddenBefore };
     const ok = panel && buttons === 1 && o.name === 'P_07_x-part-results.json' && o.version === 2 && o.header === 'name,loc::x,loc::y,med::audio,lock::locked'
-      && o.rows === 4 && o.rowA && o.lock && o.calib && o.participant === 'P 07/x' && o.events === 'move,download' && o.warn === 'true,false' && closed;
+      && o.rows === 4 && o.rowA && o.lock && o.calib && o.participant === 'P 07/x' && o.events === 'move,download' && o.warn === 'true,false' && closed && hiddenBefore;
+    return { ok, observed:o };
+  });
+  await check('PART-code-required', 'the download button appears only once a participant code is confirmed (OK or Enter); editing the code hides it again', async (open)=>{
+    const p = await open(); await partLoad(p);
+    await drag(p, 0, 80, 60); await p.click('#finishBtn');
+    const st = ()=>p.evaluate(()=>[getComputedStyle(document.getElementById('finishAfterCode')).display === 'none' ? 'hidden' : 'shown',
+      document.getElementById('participantCodeOk').disabled ? 'off' : 'on'].join('/'));
+    const empty = await st();
+    await p.fill('#participantCode', '  '); const blank = await st();
+    await p.evaluate(()=>confirmParticipantCode()); const blankOk = await st();
+    await p.fill('#participantCode', 'P07'); const typed = await st();
+    await p.press('#participantCode', 'Enter'); const entered = await st();
+    await p.fill('#participantCode', 'P08'); const edited = await st();
+    await p.click('#participantCodeOk'); const again = await st();
+    const blocked = await p.evaluate(()=>{ S.session.participantConfirmed = ''; downloadResultsFile(); return !S.session.downloads.results; });
+    const o = { empty, blank, blankOk, typed, entered, edited, again, blocked };
+    const ok = empty === 'hidden/off' && blank === 'hidden/off' && blankOk === 'hidden/off' && typed === 'hidden/on' && entered === 'shown/off'
+      && edited === 'hidden/on' && again === 'shown/off' && blocked;
+    return { ok, observed:o };
+  });
+  await check('PART-finish-not-moved', 'with ui.startArea, Finish shows only a warning and a way back while any square is still in the middle; once all are out, the code box', async (open)=>{
+    const p = await open(`window.PLEW_HUGO=true;window.PLEW_EXAMPLE='static/g1-map1/manifest.json';window.PLEW_SETUP='static/g1-map1/plew-setup-g1-map1.json';`); await waitExample(p);
+    const state = ()=>p.evaluate(()=>({ warn:getComputedStyle(document.getElementById('finishWarning')).display !== 'none', main:getComputedStyle(document.getElementById('finishMain')).display !== 'none',
+      text:document.getElementById('finishWarningText').textContent, back:document.getElementById('finishBackBtn').textContent }));
+    await p.click('#finishBtn'); const none = await state();
+    await p.click('#finishBackBtn'); const closed = await p.evaluate(()=>!document.getElementById('finishOverlay').classList.contains('active'));
+    await p.evaluate(()=>{ S.data.filter(r=>!rowLocked(r)).slice(0, 7).forEach((r, i)=>{ r[S.locX] = String(100 + i * 300); r[S.locY] = '300'; }); renderAll(); });
+    await p.click('#finishBtn'); const one = await state();
+    await p.keyboard.press('Escape');
+    await p.evaluate(()=>{ const r = S.data.filter(r=>!rowLocked(r))[7]; r[S.locX] = '2200'; r[S.locY] = '900'; renderAll(); });
+    await p.click('#finishBtn'); const all = await state();
+    const o = { none, closed, one, all };
+    const ok = none.warn && !none.main && /8つ/.test(none.text) && none.back === '作業に戻る' && closed && one.warn && /1つ/.test(one.text) && !all.warn && all.main;
     return { ok, observed:o };
   });
   await check('PART-finish-gate', 'setup "ui" text replaces the labels; [[…]] shows red; the next link or keyword shows only while the download is up to date', async (open)=>{
@@ -402,7 +436,7 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
       pendingText:'Download it.', doneText:'Go: {link} {keyword}', nextUrl:'', keyword:'' } }));
     const shown = ()=>p.evaluate(()=>[getComputedStyle(document.getElementById('finishPending')).display, getComputedStyle(document.getElementById('finishDone')).display].join('/'));
     await drag(p, 0, 80, 60);
-    await p.click('#finishBtn');
+    await p.click('#finishBtn'); await p.fill('#participantCode', 'P1'); await p.click('#participantCodeOk');
     const labels = await p.evaluate(()=>({ finish:document.getElementById('finishBtn').textContent, red:[...document.querySelectorAll('#finishOverlay .ui-review')].map(e=>e.textContent).join('|'),
       results:document.getElementById('downloadResultsBtn').textContent, label:document.getElementById('participantCodeLabel').textContent, saved:JSON.stringify(buildVisualizationConfig().ui.finish) }));
     const s0 = await shown();
@@ -422,7 +456,7 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
   // The four study pages: map 1 of both groups uses sentence set A, map 2 set B (same order of figures and squares
   // within a set); group 1 sees old-school then new-wave, group 2 the reverse. <page>-layout.csv says where each
   // figure is, for scoring, and must agree with the page's CSV.
-  await check('PART-study-pairs', 'map 1s share set A and map 2s set B (same items, order and sounds); styles alternate; CSV, layout file and board agree; map 1 links to its map 2; map 2 keywords are plewperint (group 1) and blueprint (group 2)', async (open)=>{
+  await check('PART-study-pairs', 'map 1s share set A and map 2s set B (same items, order and sounds); styles alternate; CSV, layout file and board agree; map 1 links to its map 2; map 2 keywords are plewperint (group 1) and blueprint (group 2); Japanese-only wording naming the sentence each page plays', async (open)=>{
     const readCsv = (f)=>{ const [h, ...rows] = fs.readFileSync(path.join(ROOT, 'static', f), 'utf8').trim().split('\n').map(l=>l.split(','));
       return rows.map(r=>Object.fromEntries(h.map((k, i)=>[k, r[i]]))); };
     const recs = (pg)=>readCsv(`${pg}/${pg}.csv`).filter(r=>r.kind === 'recording');
@@ -446,14 +480,18 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
       const p = await open(`window.PLEW_HUGO=true;window.PLEW_EXAMPLE='static/${pg}/manifest.json';window.PLEW_SETUP='static/${pg}/plew-setup-${pg}.json';`); await waitExample(p);
       out[pg] = await p.evaluate(()=>({ ds:S.datasetName, size:S.imgW + 'x' + S.imgH, squares:document.querySelectorAll('#overlay .pt-shape.draggable').length,
         locked:document.querySelectorAll('#overlay .pt-shape.locked').length, media:Object.keys(S.media).length, title:S.labels.title,
-        lines:document.getElementById('instructionLine').textContent.split('\n').length, gray:/gray lines/.test(document.getElementById('instructionLine').textContent),
+        lines:document.getElementById('instructionLine').textContent.split('\n').length, gray:/グレーの線/.test(document.getElementById('instructionLine').textContent),
+        english:/Please|Finish|Recordings/.test(document.getElementById('instructionLine').textContent + document.getElementById('finishText').textContent),
+        sentence:(document.getElementById('instructionLine').textContent.match(/gave up the attempt|obliged to confess/) || [''])[0],
+        startArea:(S.ui.startArea || []).join(','),
         finish:document.getElementById('finishBtn').textContent, next:S.ui.nextUrl || null, keyword:S.ui.keyword }));
     }
     const style = { 'g1-map1':'old', 'g1-map2':'new', 'g2-map1':'new', 'g2-map2':'old' };
     const ok = sets.A && sets.B && sets.differ && Object.entries(files).every(([pg, f])=>f.squares === 8 && f.hums === (style[pg] === 'new' ? 8 : 0) && f.figures === 8
         && f.keyMatches && f.squaresInStart && f.humsOnFigure && f.noLetterOnOwnNumber)
       && Object.entries(out).every(([pg, o])=>o.ds === pg + '.csv' && o.size === '2400x1670' && o.squares === 8 && o.locked === (style[pg] === 'new' ? 8 : 0)
-        && o.media === o.squares + o.locked && o.title === '' && o.lines >= 11 && o.gray === (style[pg] === 'new') && o.finish === 'Finish\n終了')
+        && o.media === o.squares + o.locked && o.title === '' && o.lines === (style[pg] === 'new' ? 9 : 8) && o.gray === (style[pg] === 'new') && o.finish === '終了'
+        && !o.english && o.sentence === (pg.endsWith('map1') ? 'gave up the attempt' : 'obliged to confess') && o.startArea === '800,630,1600,1150')
       && out['g1-map1'].next === '../g1-map2/' && out['g2-map1'].next === '../g2-map2/' && out['g1-map2'].keyword === 'plewperint' && out['g2-map2'].keyword === 'blueprint' && !out['g1-map2'].next && !out['g2-map2'].next;
     return { ok, observed:{ sets, files, pages:out } };
   });

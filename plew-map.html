@@ -256,6 +256,12 @@ input[type=checkbox], input[type=radio] { accent-color:#4ecdc4; }
 #finishOverlay .finish-text { white-space:pre-line; line-height:1.45; margin:8px 0 0; }
 #finishOverlay label { white-space:pre-line; }
 .ui-review { color:#ff6b6b; font-weight:600; }
+#finishOverlay .code-row { display:flex; gap:6px; }
+#finishOverlay .code-row input { flex:1; min-width:0; }
+#finishOverlay .code-row .btn { width:auto; flex-shrink:0; }
+#finishOverlay .finish-warning { color:#ffd166; font-weight:600; }
+/* Locked items carry no padlock on the page: lockGlyph() still draws it, this hides it. */
+.pt-lock { display:none; }
 .ui-keyword { color:#ffd166; font-size:1.1rem; letter-spacing:0.04em; }
 #finishOverlay a { color:#4ecdc4; }
 .map-stage.point-dragging { cursor:grabbing; }
@@ -677,17 +683,28 @@ input[type=checkbox], input[type=radio] { accent-color:#4ecdc4; }
       <h3 id="finishTitle">Finish</h3>
       <div class="modal-head-actions"><button class="modal-close" onclick="closeFinishPanel()">×</button></div>
     </div>
-    <p class="hint finish-text" id="finishText">Download the results file and send it to the researcher. You can close this window and keep working; download again when you are done.</p>
-    <div class="field">
-      <label for="participantCode" id="participantCodeLabel">Your participant code</label>
-      <input type="text" id="participantCode" autocomplete="off" placeholder="for example P07" oninput="onParticipantCodeInput()">
+    <div id="finishWarning" style="display:none;">
+      <p class="finish-text finish-warning" id="finishWarningText"></p>
+      <div class="btn-row"><button type="button" class="btn primary" id="finishBackBtn" onclick="closeFinishPanel()">Back to the map</button></div>
     </div>
-    <div class="btn-row">
-      <button type="button" class="btn primary" id="downloadResultsBtn" onclick="downloadResultsFile()">Download results</button>
+    <div id="finishMain">
+      <p class="hint finish-text" id="finishText">Download the results file and send it to the researcher. You can close this window and keep working; download again when you are done.</p>
+      <div class="field">
+        <label for="participantCode" id="participantCodeLabel">Your participant code</label>
+        <div class="code-row">
+          <input type="text" id="participantCode" autocomplete="off" placeholder="for example P07" oninput="onParticipantCodeInput()" onkeydown="if (event.key==='Enter') confirmParticipantCode()">
+          <button type="button" class="btn" id="participantCodeOk" onclick="confirmParticipantCode()" disabled>OK</button>
+        </div>
+      </div>
+      <div id="finishAfterCode" style="display:none;">
+        <div class="btn-row">
+          <button type="button" class="btn primary" id="downloadResultsBtn" onclick="downloadResultsFile()">Download results</button>
+        </div>
+        <div class="status" id="finishStatus"></div>
+        <p class="finish-text" id="finishPending" style="display:none;"></p>
+        <p class="finish-text" id="finishDone" style="display:none;"></p>
+      </div>
     </div>
-    <div class="status" id="finishStatus"></div>
-    <p class="finish-text" id="finishPending" style="display:none;"></p>
-    <p class="finish-text" id="finishDone" style="display:none;"></p>
   </div>
 </div>
 
@@ -745,7 +762,8 @@ const DEFAULT_UI = {
   undo:'Undo', finish:'Finish', finishTitle:'Finish',
   finishText:'Download the results file and send it to the researcher. You can close this window and keep working; download again when you are done.',
   participantLabel:'Your participant code', participantPlaceholder:'for example P07',
-  downloadResults:'Download results',
+  downloadResults:'Download results', codeOk:'OK', downloaded:'Results downloaded.', noSound:'No sound', playError:'Sound could not be played',
+  notMovedText:'{count} of the items have not been moved yet. Move every item, then press Finish again.', back:'Back to the map',
   pendingText:'', doneText:'', nextUrl:'', nextLabel:'', keyword:''
 };
 const DEFAULT_INSTRUCTIONS = "Click an item to hear it. Drag items to where you think they belong. Press Finish when you're done.";
@@ -4382,7 +4400,7 @@ itemPlayer.addEventListener('error', ()=>{
   if (S.playingIndex == null) return;
   const row = rowByIndex(S.playingIndex);
   stopRowAudio();
-  if (row){ showItemNote(row, 'Sound could not be played'); logSession('play-error', row); }
+  if (row){ showItemNote(row, uiText('playError')); logSession('play-error', row); }
 });
 function lockColumn(){
   return S.headers.find(h=>S.cols[h]?.role==='lock') || null;
@@ -4420,7 +4438,7 @@ function playRowAudio(row){
   if (S.playingIndex === row._index){ stopRowAudio(); return; }
   stopRowAudio();
   const url = rowAudioUrl(row);
-  if (!url){ showItemNote(row, 'No sound'); logSession('no-sound', row); return; }
+  if (!url){ showItemNote(row, uiText('noSound')); logSession('no-sound', row); return; }
   const idx = row._index;
   S.playingIndex = idx;
   markPlaying();
@@ -4431,7 +4449,7 @@ function playRowAudio(row){
     if (err && err.name === 'AbortError') return;      // another item was clicked while this one loaded
     if (S.playingIndex !== idx) return;                 // already handled by the error listener
     stopRowAudio();
-    showItemNote(row, 'Sound could not be played');
+    showItemNote(row, uiText('playError'));
     logSession('play-error', row, { error:err ? err.name : null });
   });
 }
@@ -4554,6 +4572,8 @@ function applyUiText(){
   renderUiText(document.getElementById('participantCodeLabel'), uiText('participantLabel'));
   document.getElementById('participantCode').placeholder = uiText('participantPlaceholder');
   renderUiText(document.getElementById('downloadResultsBtn'), uiText('downloadResults'));
+  renderUiText(document.getElementById('participantCodeOk'), uiText('codeOk'));
+  renderUiText(document.getElementById('finishBackBtn'), uiText('back'));
   renderUiText(document.getElementById('finishPending'), uiText('pendingText'));
   renderUiText(document.getElementById('finishDone'), uiText('doneText'));
   updateFinishGate();
@@ -4565,21 +4585,52 @@ function finishDownloadsDone(){
 }
 function updateFinishGate(){
   const done = finishDownloadsDone();
+  const typed = document.getElementById('participantCode').value.trim();
+  document.getElementById('participantCodeOk').disabled = !typed || participantCodeConfirmed();
+  document.getElementById('finishAfterCode').style.display = participantCodeConfirmed() ? '' : 'none';
   document.getElementById('finishPending').style.display = !done && uiText('pendingText') ? '' : 'none';
   document.getElementById('finishDone').style.display = done && uiText('doneText') ? '' : 'none';
 }
+// ui.startArea [x0, y0, x1, y1], in the data's X and Y: where the movable items start. When it is set, Finish
+// first counts the unlocked items still inside it; while any are, the window shows only a warning and a way back.
+function itemsNotMoved(){
+  const a = S.ui.startArea;
+  if (!Array.isArray(a) || a.length !== 4 || !S.locX || !S.locY) return 0;
+  const [x0, y0, x1, y1] = a.map(Number);
+  return S.data.filter(r=>{
+    if (rowLocked(r)) return false;
+    const x = parseFloat(r[S.locX]), y = parseFloat(r[S.locY]);
+    return x >= Math.min(x0, x1) && x <= Math.max(x0, x1) && y >= Math.min(y0, y1) && y <= Math.max(y0, y1);
+  }).length;
+}
 function openFinishPanel(){
+  const left = itemsNotMoved();
+  document.getElementById('finishWarning').style.display = left ? '' : 'none';
+  document.getElementById('finishMain').style.display = left ? 'none' : '';
+  if (left) renderUiText(document.getElementById('finishWarningText'), uiText('notMovedText').split('{count}').join(String(left)));
   updateFinishGate();
   document.getElementById('finishOverlay').classList.add('active');
-  document.getElementById('participantCode').focus();
+  document.getElementById(left ? 'finishBackBtn' : 'participantCode').focus();
 }
 function closeFinishPanel(e){
   if (e && e.target !== e.currentTarget) return;
   document.getElementById('finishOverlay').classList.remove('active');
 }
+// The code must be confirmed (OK or Enter) before the download button appears. Editing it hides the button again.
+function participantCodeConfirmed(){
+  return !!S.session.participant && S.session.participantConfirmed === S.session.participant;
+}
 function onParticipantCodeInput(){
   S.session.participant = document.getElementById('participantCode').value.trim();
   saveSession();
+  updateFinishGate();
+}
+function confirmParticipantCode(){
+  onParticipantCodeInput();
+  if (!S.session.participant) return;
+  S.session.participantConfirmed = S.session.participant;
+  saveSession();
+  updateFinishGate();
 }
 function participantFileBase(){
   const code = (S.session.participant || '').replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 40);
@@ -4600,13 +4651,13 @@ function buildResultsFile(){
 }
 // The participant's one file: the final table and the log. The download is logged first, so the file records its own download.
 function downloadResultsFile(){
-  if (!S.data.length) return;
+  if (!S.data.length || !participantCodeConfirmed()) return;
   logSession('download', null, { file:'results' });
   S.session.downloads.results = new Date().toISOString();
   saveSession();
   triggerDownload('data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(buildResultsFile(), null, 2)),
                   participantFileBase() + '-results.json');
-  setStatus('finishStatus', 'ok', 'Results downloaded.');
+  setStatus('finishStatus', 'ok', uiText('downloaded'));
   updateFinishGate();
 }
 function buildSessionLog(){
