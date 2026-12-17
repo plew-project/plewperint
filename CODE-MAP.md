@@ -558,7 +558,7 @@ On the plot:
 | Click a point | `onPointClick()` → `playRowAudio()` |
 | Drag a point (not locked) | `startPointDrag()` |
 | **Undo** (map header; hidden by CSS, `#participantUndoBtn { display:none }`) | `undo()` |
-| **Finish** (map header) | `openFinishPanel()` → `updateFinishGate()`; in the window: `onParticipantCodeInput()`, `downloadResultsFile()`, `closeFinishPanel()`, and the next-page link when the setup gives one |
+| **Finish** (map header) | `openFinishPanel()` → `itemsNotMoved()`, `updateFinishGate()`; in the window: `onParticipantCodeInput()`, `confirmParticipantCode()`, `downloadResultsFile()`, `closeFinishPanel()`, and the next-page link when the setup gives one |
 
 Keyboard (the `keydown` listener under TOOLTIP & MODAL): `Esc` closes the record modal and the Finish window; `Ctrl/Cmd+Z` and `Ctrl/Cmd+Shift+Z` are commented out (no undo or redo for participants; uncomment the two lines to bring them back). Ignored while typing in a field, except `Esc`. The `B` shortcut for the sidebar is gone.
 
@@ -674,7 +674,7 @@ Every function in `plew-map.html`, grouped by the banner it sits under, in sourc
 - locks: `lockColumn`, `rowLocked`, `lockGlyph`
 - playback: `rowAudioUrl`, `playRowAudio`, `stopRowAudio`, `markPlaying`, `showItemNote`
 - the log and the tab's saved copy: `logSession`, `dataFingerprint`, `sessionKey`, `saveSession`, `restoreSession`, `sessionNeedsDownload`
-- Finish: `uiText`, `renderUiText`, `applyUiText`, `finishDownloadsDone`, `updateFinishGate`, `openFinishPanel`, `closeFinishPanel`, `onParticipantCodeInput`, `participantFileBase`, `buildResultsTable`, `buildResultsFile`, `downloadResultsFile`, `buildSessionLog`
+- Finish: `uiText`, `renderUiText`, `applyUiText`, `finishDownloadsDone`, `updateFinishGate`, `itemsNotMoved`, `openFinishPanel`, `closeFinishPanel`, `participantCodeConfirmed`, `onParticipantCodeInput`, `confirmParticipantCode`, `participantFileBase`, `buildResultsTable`, `buildResultsFile`, `downloadResultsFile`, `buildSessionLog`
 
 **DEMO DATASETS** — `loadDemoALI`, `loadDemoTOEIC`, `mulberry32`, `showDatasetLoading`, `hideDatasetLoading`, `loadRemoteExample`, `loadRemoteSetup`
 
@@ -692,7 +692,7 @@ The documents were last checked against this exact version of the tool. The hash
 
 | File | Lines | Blob hash | Verified |
 |------|------:|-----------|----------|
-| `plew-map.html` | 4800 | `d4c7d5ca9e478daffbfed8dfccaaa9b9967f7072` | 2026-12-16 |
+| `plew-map.html` | 4851 | `50d0976a2835cb869216447610bf804c07b139b9` | 2026-12-17 |
 
 ## 16. The participant page
 
@@ -715,7 +715,7 @@ Nothing else is reachable: the sidebar and its toggle, the plot-size buttons and
 
 `lockColumn()` is the first header whose role is `lock` (prefix `lock::` or `LOCK::`). `rowLocked(row)` is true when that column's cell matches `LOCK_TRUE` (`true`, `yes`, `1`, `x`, any case, surrounding spaces ignored). With no lock column nothing is locked. The `lock` role is excluded from encodings (`encCandidates()`), the tooltip, the record window and the editor, and is written back with its prefix by `generateCSV()`.
 
-In `renderAll()` a locked point gets the class `locked`, a `click` listener, and a padlock from `lockGlyph()` (an SVG group with `pointer-events:none`, so clicks reach the point). Any other point gets the class `draggable` and a `mousedown` listener. See items 15 and 16 of [Things that bite](#12-things-that-bite).
+In `renderAll()` a locked point gets the class `locked`, a `click` listener, and a padlock from `lockGlyph()` (an SVG group with `pointer-events:none`, so clicks reach the point). The padlock is hidden by CSS (`.pt-lock { display:none; }`), so nothing on the map marks a locked item. Any other point gets the class `draggable` and a `mousedown` listener. See items 15 and 16 of [Things that bite](#12-things-that-bite).
 
 ### Playback
 
@@ -723,7 +723,7 @@ In `renderAll()` a locked point gets the class `locked`, a `click` listener, and
 
 1. If this row is playing, `stopRowAudio()` and stop.
 2. `stopRowAudio()` for any other row.
-3. `rowAudioUrl()`: the URL of the first media item of type `audio` from `getRowMedia()`. None → `showItemNote(row, 'No sound')`, `logSession('no-sound')`, stop.
+3. `rowAudioUrl()`: the URL of the first media item of type `audio` from `getRowMedia()`. None → `showItemNote(row, uiText('noSound'))`, `logSession('no-sound')`, stop.
 4. `S.playingIndex` ← the row; `markPlaying()`; `logSession('play')`; set the source and start playback.
 
 Failure arrives either as the player's `error` event or as a rejected promise from `itemPlayer.play`; whichever comes first clears `S.playingIndex`, so the other does nothing. `AbortError` (another point was clicked while this one loaded) is ignored. Either way the note says "Sound could not be played" and `play-error` is logged. `ended` calls `stopRowAudio()`. `showItemNote()` places a `div.item-note` in `#mapStage` to the right of the point (to the left if there is no room) and removes it after `ITEM_NOTE_MS`.
@@ -741,7 +741,9 @@ Failure arrives either as the player's `error` event or as a rejected promise fr
 
 ### Finish
 
-`#finishOverlay` reuses the modal styles. `onParticipantCodeInput()` stores the code in `S.session.participant`; `participantFileBase()` turns it into a file-name prefix (characters other than letters, digits, `-` and `_` become `_`, at most 40). There is one download button. `downloadResultsFile()` logs the download, records its time, then saves `buildResultsFile()` as `<code>-<name>-results.json`:
+`#finishOverlay` reuses the modal styles. It holds two blocks: `#finishWarning` (the not-moved warning and `#finishBackBtn`) and `#finishMain` (text, code box, and `#finishAfterCode` with the download button, status, pending and done texts). `openFinishPanel()` calls `itemsNotMoved()`, which counts the unlocked rows whose X and Y lie inside `S.ui.startArea` (`[x0, y0, x1, y1]` in data units; 0 when it is not set), and shows `#finishWarning` with `notMovedText` (`{count}` replaced) instead of `#finishMain` while that count is above 0. The count is taken only when **Finish** is pressed.
+
+The code must be confirmed. `onParticipantCodeInput()` stores the typed code in `S.session.participant`; `confirmParticipantCode()` (**OK**, `#participantCodeOk`, or Enter in the box) copies it to `S.session.participantConfirmed`. `participantCodeConfirmed()` is true while the two are equal and not empty; `updateFinishGate()` shows `#finishAfterCode` only then, and enables **OK** only when the box holds a new, non-empty code. `downloadResultsFile()` does nothing without a confirmed code. Both fields are in the tab's saved copy, so a reload keeps the confirmation. `participantFileBase()` turns it into a file-name prefix (characters other than letters, digits, `-` and `_` become `_`, at most 40). There is one download button. `downloadResultsFile()` logs the download, records its time, then saves `buildResultsFile()` as `<code>-<name>-results.json`:
 
 ```
 { version:2,
@@ -759,8 +761,13 @@ All participant-facing wording that a study needs to change comes from the setup
 |-----|----------------|---------|
 | `undo`, `finish` | The two buttons above the map (Undo is hidden) | `Undo`, `Finish` |
 | `finishTitle`, `finishText` | Title and text at the top of the Finish window | `Finish`, "Download the results file and send it…" |
+| `startArea` | Not text: `[x0, y0, x1, y1]`, read by `itemsNotMoved()` | not set (no check) |
+| `notMovedText`, `back` | The warning while items are still in `startArea` (`{count}` is replaced before `renderUiText`), and its button | "{count} of the items have not been moved yet…", `Back to the map` |
 | `participantLabel`, `participantPlaceholder` | Label and empty-box hint of the code box | `Your participant code`, `for example P07` |
+| `codeOk` | The confirm button beside the code box | `OK` |
 | `downloadResults` | The download button | `Download results` |
+| `downloaded` | The status line after a download | `Results downloaded.` |
+| `noSound`, `playError` | The notes from `showItemNote()` | `No sound`, `Sound could not be played` |
 | `pendingText` | Below the download button, until the file is downloaded | empty (nothing shown) |
 | `doneText` | In its place once the file is downloaded and up to date | empty (nothing shown) |
 | `nextUrl`, `nextLabel` | Target and text of `{link}` | empty |

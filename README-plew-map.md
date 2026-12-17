@@ -27,7 +27,7 @@ There is no sidebar, no file drop and no record window.
 | **Click** the same item again | The sound stops. |
 | **Click** another item | That item's sound plays instead. Only one sound plays at a time. |
 
-An item with no sound shows **No sound** beside it for two seconds. If a sound file cannot be loaded (a broken link, for example), the note says **Sound could not be played**. Locked items play like any other.
+An item with no sound shows **No sound** beside it for two seconds. If a sound file cannot be loaded (a broken link, for example), the note says **Sound could not be played**. (The study pages say these in Japanese: **音声がありません** and **音声を再生できませんでした**.) Locked items play like any other.
 
 Hovering over an item shows a short summary of it: its `ID` and other plain columns, and a 🎵 if it has a sound. Columns starting with `desc::`, `med::`, `res::`, `loc::` or `lock::` are never shown there.
 
@@ -38,7 +38,7 @@ Hovering over an item shows a short summary of it: its `ID` and other plain colu
 | **Drag** an item | It moves. Its new position is written into the data. |
 | Change your mind | Drag the item again. There is no undo. |
 
-Items with a **padlock** are locked. They cannot be dragged; only the researcher can unlock them, by changing the CSV.
+Some items are locked (on the study pages, the blue hum circles). They cannot be dragged; only the researcher can unlock them, by changing the CSV. Nothing on the map marks them as locked: they simply do not move.
 
 The work is kept in the browser tab as it happens. If the page is reloaded, the moves are still there. If the researcher has changed the page's data since (a new CSV, even under the same name), the earlier moves are not put back: the page starts fresh, because the old moves would land on the wrong items. Closing the tab ends the session, so participants should download their file first. If they try to close or leave the page with moves that are not yet in a download, the browser asks first.
 
@@ -46,11 +46,16 @@ Dragging needs a mouse or a trackpad. On a touch screen a tap plays the sound, b
 
 ### Finishing
 
-Press **Finish**. A small window opens:
+Press **Finish**. A small window opens.
+
+If the researcher has marked the area where the items start (`startArea`, see [The page's wording](#the-pages-wording)), the page first checks that every item that can be moved has left it. If some are still there, the window says how many and shows only **Back to the map**: there is no code box and no download until all of them have been moved. On the study pages this means all 8 orange squares must leave the middle area. The check runs only when **Finish** is pressed.
+
+Once every item has been moved:
 
 1. Type your participant code into **Your participant code**.
-2. Press **Download results**.
-3. Send the file to the researcher.
+2. Press **OK** next to the box, or the Enter key. The code is required: the download button appears only after this. If the code is changed afterwards, the button disappears until **OK** is pressed again.
+3. Press **Download results**.
+4. Send the file to the researcher.
 
 The file is named after the code and the page's CSV: with the code `P07` on the page `g1-map1` it is `P07-g1-map1-results.json`. Characters other than letters, digits, `-` and `_` become `_` in the file name. The window can be closed (**×** or **Esc**) and the work continued; download the file again at the end.
 
@@ -138,15 +143,21 @@ The button labels and every text in the **Finish** window can be changed with a 
 
 ```json
 "ui": {
-  "undo": "Undo\n一つ前の作業に戻す",
-  "finish": "Finish\n終了",
-  "finishTitle": "Finish / 終了",
-  "finishText": "This is the end of the experiment. …",
-  "participantLabel": "Your participant code\nあなたの参加者ID",
-  "participantPlaceholder": "Crowdworks ID",
-  "downloadResults": "Download results\n結果をダウンロードする",
-  "pendingText": "Your completion keyword appears here after you have downloaded the file.",
-  "doneText": "Your completion keyword: {keyword}",
+  "finish": "終了",
+  "finishTitle": "終了",
+  "notMovedText": "まだ図に移動していないオレンジ色の四角が{count}つあります。…",
+  "back": "作業に戻る",
+  "startArea": [800, 630, 1600, 1150],
+  "finishText": "これで２つの作業が終了しました。…",
+  "participantLabel": "あなたの参加者ID",
+  "participantPlaceholder": "CrowdworksのID",
+  "codeOk": "確定",
+  "downloadResults": "結果をダウンロードする",
+  "downloaded": "ダウンロードしました。",
+  "noSound": "音声がありません",
+  "playError": "音声を再生できませんでした",
+  "pendingText": "",
+  "doneText": "完了キーワード： {keyword}",
   "keyword": "",
   "nextUrl": "",
   "nextLabel": ""
@@ -157,8 +168,13 @@ The button labels and every text in the **Finish** window can be changed with a 
 |---|---|
 | `undo`, `finish` | The two buttons above the map. The Undo button is hidden, so `undo` is not shown. |
 | `finishTitle`, `finishText` | The title and the text at the top of the Finish window |
+| `startArea` | Four numbers, `[left, top, right, bottom]`, in the same units as the CSV's X and Y: where the movable items start. When it is set, **Finish** refuses to go on while any unlocked item is still inside it. Leave it out for no check. On the study pages it is written by `tools/study/make-study-boards.py`. |
+| `notMovedText`, `back` | The warning shown instead of the code box while items are still in `startArea` (`{count}` becomes how many), and its button back to the map |
 | `participantLabel`, `participantPlaceholder` | The label of the code box, and the grey hint inside it while it is empty |
+| `codeOk` | The button next to the code box that confirms the code |
 | `downloadResults` | The download button. (A `downloadLog` entry, from before the page gave one file, is ignored.) |
+| `downloaded` | The confirmation below the button after the download |
+| `noSound`, `playError` | The notes beside an item with no sound, or whose sound cannot be played |
 | `pendingText` | Shown below the download button until the file is downloaded |
 | `doneText` | Shown there instead once the file is downloaded |
 | `nextUrl`, `nextLabel` | Where `{link}` goes, and the words shown for it. A relative address such as `../g1-map2/` works both on your computer and on the published site. The link opens in the same tab. |
@@ -229,7 +245,7 @@ Saved work lives in the browser tab. To start again from the original positions,
 - A category value or column name containing an apostrophe (`Valle d'Aosta`) plots normally, but is best avoided.
 - A line break inside a cell splits the row in two when the CSV is loaded.
 - The participant code is asked for on each page; it is not carried from map 1 to map 2.
-- A few short messages are still in English only: **No sound**, **Sound could not be played**, the download confirmation in the Finish window, the loading banner and the browser's question when leaving the page.
+- Two messages cannot be set in the setup file and stay in English: the loading banner (and its error message), and the browser's own question when leaving the page (no page can change that one).
 - Long instructions push the map down; on a small screen the participant has to scroll to see the bottom of it.
 
 Details are in `REVIEW-FINDINGS.md`.

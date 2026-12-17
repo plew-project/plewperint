@@ -37,7 +37,7 @@ For a picture of how the pieces fit together, see the [How it works](how-it-work
 | [R9](#r9-long-instructions-push-the-map-down) | The study pages' long instructions push the map below the fold | Planned | Participants scroll to see the bottom row; a plan for an instructions window is written | Small |
 | [R10](#r10-two-files-per-page-four-per-participant) | Two files per page, four per participant | Planned | **Fixed** (one JSON file per page); the setup files' wording still says 2 or 4 files | Small to medium |
 | [R11](#r11-the-completion-keyword-can-be-read-from-the-pages-files) | The completion keyword can be read from the page's files | Note | A light check, not proof | — |
-| [R12](#r12-some-messages-are-english-only) | A few short messages are English only | Open | No sound, play error, download confirmation, loading messages | Small |
+| [R12](#r12-some-messages-are-english-only) | A few short messages are English only | Partly fixed | Only the loading messages remain | Small |
 | [R13](#r13-the-participant-code-is-typed-on-each-page) | The participant code is typed again on map 2 | Note | One more step for the participant | Small |
 | [R14](#r14-mock-boards-titles-showed-a-broken-character) | The mock boards' titles showed "MOCK �" | Bug | **Fixed** | Small |
 | [R15](#r15-the-hover-hint-lists-editor-clicks) | The hover summary still said "Click to view · Shift+click edit …" | Bug | **Fixed** | Small |
@@ -357,7 +357,7 @@ The keyword is in each map-2 setup file and in the page once it is loaded (hidde
 
 ### R12. Some messages are English only
 
-The setup file's `ui` covers the buttons and the Finish window's text, but not: **No sound**, **Sound could not be played**, the download confirmation in the Finish window ("Results downloaded."), the loading banner, "Could not load the dataset…", and the browser's own question when leaving the page (that one cannot be changed by any page). Adding them would mean more `ui` keys read where those messages are made (`showItemNote()` callers, `downloadResultsFile()`, `showDatasetLoading()`). **Open.**
+The setup file's `ui` covers the buttons and the Finish window's text, but not: **No sound**, **Sound could not be played**, the download confirmation in the Finish window ("Results downloaded."), the loading banner, "Could not load the dataset…", and the browser's own question when leaving the page (that one cannot be changed by any page). Adding them would mean more `ui` keys read where those messages are made (`showItemNote()` callers, `downloadResultsFile()`, `showDatasetLoading()`). **Partly fixed, December 2026:** `noSound`, `playError` and `downloaded` are now `ui` keys, and the study pages give them in Japanese. Still English: the loading banner and "Could not load the dataset…" (shown before the setup file's wording is read); the browser's leaving question cannot be changed. **Open** for the loading messages.
 
 ### R13. The participant code is typed on each page
 

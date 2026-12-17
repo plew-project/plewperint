@@ -11,11 +11,11 @@ Writes, in the same folder:
     <page>.csv                  the items the page loads (orange squares; blue hum circles on new-wave pages)
     <page>-layout.csv           where each figure is on the board, for scoring (not loaded by the page)
     manifest.json               the files the page fetches
-and sets "calib" and "labels.title" in plew-setup-<page>.json (everything else in that file is left as it is).
+and sets "calib", "labels.title" and "ui.startArea" in plew-setup-<page>.json (everything else in that file is left as it is).
 
 The order of figures and squares is random but fixed: it comes from SEED, so running this again gives the same
-boards. Both pages that use the same sentence set get the same order. Needs Pillow, and the DejaVu and IPAGothic
-fonts for the labels (Debian/Ubuntu: fonts-dejavu-core, fonts-ipafont-gothic).
+boards. Both pages that use the same sentence set get the same order. Needs Pillow, and the IPAGothic font for the
+label in the middle cell (Debian/Ubuntu: fonts-ipafont-gothic).
 """
 import csv, json, random
 from pathlib import Path
@@ -45,14 +45,13 @@ TOP = 110
 BOARD_W, BOARD_H = 3 * CELL_W, TOP + 3 * CELL_H
 FIG_W, FIG_H = 760, 482                      # uploaded figures are 1549x983 or 3099x1966: same 1.576 ratio
 PAD_X, PAD_Y = (CELL_W - FIG_W) // 2, (CELL_H - FIG_H) // 2
-# Figure numbers 1-8 run clockwise from the top left; the middle cell holds the orange squares.
+# Figure numbers 1-8 run clockwise from the top left; the middle cell holds the orange squares. The numbers are for
+# scoring only (layout CSV): they are not drawn on the board.
 CLOCKWISE = [(0, 0), (1, 0), (2, 0), (2, 1), (2, 2), (1, 2), (0, 2), (0, 1)]
 LETTERS = 'ABCDEFGH'
 SQUARE_X = [948, 1116, 1284, 1452]           # 4 x 2 grid inside the middle cell
 SQUARE_Y = [TOP + 760, TOP + 920]
 
-FONT_EN = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
-FONT_EN_BOLD = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
 FONT_JA = '/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf'
 
 
@@ -86,7 +85,6 @@ def build(page):
 
     board = Image.new('RGB', (BOARD_W, BOARD_H), '#f1f3f5')
     d = ImageDraw.Draw(board)
-    badge_font = ImageFont.truetype(FONT_EN_BOLD, 28)
     layout, rows, hums = [], [], []
     for stim, n in sorted(figure_of.items(), key=lambda kv: kv[1]):
         fig_file = f'figures/{stim}_old.png' if old else f'figures/{stim}.png'
@@ -94,8 +92,6 @@ def build(page):
         (x0, y0, x1, y1), cell = figure_rect(n)
         board.paste(fig, (x0, y0))
         d.rectangle([x0 - 2, y0 - 2, x1 + 1, y1 + 1], outline='#495057', width=3)
-        d.ellipse([x0 + 6 - 22, y0 + 6 - 22, x0 + 6 + 22, y0 + 6 + 22], fill='#343a40')
-        d.text((x0 + 6, y0 + 6), str(n), fill='white', font=badge_font, anchor='mm')
         hum = '' if old else f'{stim}_hum.wav'
         layout.append({'page': page, 'group': group, 'map': mapno, 'style': style, 'sentence_set': set_name,
                        'figure': n, 'stimulus': stim, 'figure_file': fig_file,
@@ -110,8 +106,7 @@ def build(page):
     mx, my = CELL_W, TOP + CELL_H
     d.rounded_rectangle([mx + 20, my + 20, mx + CELL_W - 20, my + CELL_H - 20], radius=28,
                         outline='#adb5bd', width=3, fill='#e9ecef')
-    d.text((mx + CELL_W / 2, my + 70), 'Recordings', fill='#868e96', font=ImageFont.truetype(FONT_EN, 26), anchor='mm')
-    d.text((mx + CELL_W / 2, my + 108), '英語の音声', fill='#868e96', font=ImageFont.truetype(FONT_JA, 27), anchor='mm')
+    d.text((mx + CELL_W / 2, my + 85), '英語の音声', fill='#868e96', font=ImageFont.truetype(FONT_JA, 30), anchor='mm')
     layout.append({'page': page, 'group': group, 'map': mapno, 'style': style, 'sentence_set': set_name,
                    'figure': 0, 'stimulus': '', 'figure_file': '',
                    'x0': mx, 'y0': my, 'x1': mx + CELL_W, 'y1': my + CELL_H,
@@ -145,6 +140,8 @@ def build(page):
     setup = json.loads(setup_path.read_text(encoding='utf-8'))
     setup['calib'].update({'L': 0, 'R': BOARD_W, 'T': 0, 'B': BOARD_H})
     setup['labels']['title'] = ''
+    # the middle cell, where the squares start: Finish warns while any square is still inside it
+    setup.setdefault('ui', {})['startArea'] = [mx, my, mx + CELL_W, my + CELL_H]
     setup['columnVisibility'] = {h: True for h in fields}
     setup['columnRecordOrder'] = fields
     setup_path.write_text(json.dumps(setup, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')

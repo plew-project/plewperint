@@ -2,6 +2,24 @@
 
 All notable changes to **plew-map** in this repo. Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased] — plewperint: Finish check, required code, Japanese-only pages
+
+### Added
+- **Finish checks that every item was moved.** A setup file can give `ui.startArea`, the area where the movable items start. While any unlocked item is still inside it, **Finish** shows only a warning with the number left (`notMovedText`) and a button back to the map (`back`). The check runs only when Finish is pressed. The study pages' start area is the middle cell, written by `make-study-boards.py`.
+- **The participant code is required.** The download button appears only after a code is typed and confirmed with **OK** (`codeOk`) or Enter; changing the code hides it until it is confirmed again.
+- `ui` keys `noSound`, `playError` and `downloaded` for the notes beside items and the download confirmation (R12, partly).
+
+### Changed
+- **Study pages are Japanese only**, with the team's new OLD SCHOOL and NEW WAVE instructions and Finish texts. The English sentence and the Finish text follow the map (map 1 or map 2), so each page names the sentence it plays. "CSV" was dropped from the wording, because the page saves one JSON file. Most red review markers are gone; `STUDY-PAGES-TODO.md` lists what is left.
+- **No padlock on locked items** (one CSS line; `lockGlyph()` still draws it, hidden).
+- **No figure numbers on the boards**, and the middle cell is labelled 英語の音声 only. The numbers stay in the layout files for scoring.
+
+### Developer tooling
+- `behaviour.js`: `PART-code-required` and `PART-finish-not-moved` (both fail on the previous version); `PART-lock-column` checks no padlock is visible (fails on the previous version); `PART-finish-downloads` and `PART-finish-gate` confirm a code before downloading; `PART-study-pairs` checks the Japanese-only wording, the sentence per map and the start area.
+
+### Documentation
+- `README-plew-map.md`, `how-it-works.html`, `CODE-MAP.md`, `README.md`, `STUDY-LAYOUT.md`, R12 in `REVIEW-FINDINGS.md`. `STUDY-PAGES-TODO.md`: the next steps (scoring key, then new pictures and sounds from `static/blueprints/`).
+
 ## [Unreleased] — plewperint: one results file per page
 
 ### Changed
