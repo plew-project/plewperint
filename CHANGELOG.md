@@ -2,6 +2,17 @@
 
 All notable changes to **plew-map** in this repo. Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased] — plewperint: scoring script copied out of the repository
+
+### Fixed
+- **`score-results.py` marked every square "unclear" when the script was copied out of the repository** (for example next to the participants' files). It looked for the picture and sound file names only relative to where the script sits, found none, and so the three answer sources never agreed: every page came out 0/8 with no explanation on screen. It now also looks by the scoring key and in the current folder, accepts `--repo path/to/plewperint`, and otherwise stops with a message saying what to do. The per-page lines now show wrong and unclear counts (`right 8/8 by cell (0 wrong, 0 unclear)`), so a page full of unclear squares cannot be mistaken for a page of wrong answers.
+
+### Changed
+- `score-results.py` no longer lists every `…-log.json` as skipped when it is given all files in a folder (`score-results.py *`): a log next to its `…-results.csv` is read with it. Any other skipped files are named in one line.
+
+### Developer tooling
+- `behaviour.js`: `STUDY-results-scripts` also runs a copy of the script outside the repository, as a researcher did, and checks that it stops, and that with `--repo` it gives the same answers (fails on the previous `score-results.py`, which printed 0/8).
+
 ## [Unreleased] — plewperint: scoring the participants' results
 
 ### Added

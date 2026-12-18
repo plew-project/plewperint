@@ -99,6 +99,8 @@ To score them, run:
 python tools/study/score-results.py path/to/uploads --out path/to/scoring-output
 ```
 
+Run it from where it is in the repository, because it checks the answers against the repository's picture and sound file names. If you copied the script elsewhere, add `--repo path/to/plewperint`.
+
 It reads the `.json` files or the converted pairs and writes `answers.csv` (each square: where it belongs, where it went, yes / no / unclear), `summary.csv` (one row per participant and page), `per-sound.csv` and `events.csv`. What every column means is in `STUDY-LAYOUT.md`, "Scoring".
 
 ---
