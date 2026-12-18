@@ -533,7 +533,7 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
   });
   // The researchers' scripts, on a file downloaded from a real study page: results-to-csv.py must also convert a repeat
   // download the browser saved as "…-results (1).json" (it skipped it before), and score-results.py must score the latest.
-  await check('STUDY-results-scripts', 'a g1-map1 download and a repeat of it convert with results-to-csv.py; score-results.py scores the latest one: square A right, B on C\'s figure, C in the middle', async (open)=>{
+  await check('STUDY-results-scripts', 'a g1-map1 download and a repeat of it convert with results-to-csv.py; score-results.py scores the latest one: square A right, B on C\'s figure, C in the middle; a copy of the script outside the repository stops with a message instead of scoring everything unclear, and scores with --repo', async (open)=>{
     const { execFileSync } = require('child_process'), os = require('os');
     const p = await open(`window.PLEW_HUGO=true;window.PLEW_EXAMPLE='static/g1-map1/manifest.json';window.PLEW_SETUP='static/g1-map1/plew-setup-g1-map1.json';`); await waitExample(p);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plew-results-'));
@@ -573,6 +573,19 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
       ok = warned && o.converted === '2 of 2 file' && /P_07-g1-map1 \(1\)-results\.csv/.test(o.files) && o.rows === 8 && o.A === 'yes/yes'
         && o.B === 'no/' + a('C').correct_figure + '/' && o.C === 'unclear/start area (middle box)' && o.source === 'P_07-g1-map1-results (1).json'
         && o.others === 'P_07-g1-map1-results.json' && o.score === '6' && o.participant === 'P 07';
+      // The script copied next to the files and run on everything there (python3 score-results.py * ...), as a researcher did.
+      const copy = path.join(dir, 'score-results.py'), files = fs.readdirSync(dir).filter(f=>/\.(csv|json)$/.test(f));
+      fs.copyFileSync(path.join(ROOT, 'tools/study/score-results.py'), copy);
+      fs.copyFileSync(path.join(ROOT, 'scoring-key.csv'), path.join(dir, 'scoring-key.csv'));
+      const run = (extra)=>{ try { return { code:0, text:execFileSync('python3', ['score-results.py', ...files, 'score-results.py', 'scoring-key.csv',
+        '--out', 'copied', '--key', 'scoring-key.csv', ...extra], { cwd:dir, encoding:'utf8' }) }; }
+        catch (e){ return { code:e.status, text:String(e.stdout || '') + String(e.stderr || '') }; } };
+      const bare = run([]), withRepo = run(['--repo', ROOT]);
+      o.copied = bare.code + ' ' + (/Stopped: the repository's static\/ folder was not found/.test(bare.text) ? 'stopped' : bare.text.split('\n').find(l=>/g1-map1:/.test(l)));
+      o.copiedWithRepo = (withRepo.text.match(/g1-map1: right \d\/8 by cell \(\d wrong, \d unclear\)/) || [withRepo.text.slice(0, 200)])[0];
+      o.logsSkipped = /-log\.json/.test(withRepo.text);
+      o.sameAnswers = withRepo.code === 0 && fs.readFileSync(path.join(dir, 'copied', 'answers.csv'), 'utf8') === fs.readFileSync(path.join(out, 'answers.csv'), 'utf8');
+      ok = ok && o.copied === '1 stopped' && o.copiedWithRepo === 'g1-map1: right 6/8 by cell (1 wrong, 1 unclear)' && !o.logsSkipped && o.sameAnswers;
     } catch (e){ o.error = String(e.stderr || e.message).slice(0, 300); }
     fs.rmSync(dir, { recursive:true, force:true });
     return { ok, observed:o };
