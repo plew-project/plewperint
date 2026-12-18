@@ -2,6 +2,17 @@
 
 All notable changes to **plew-map** in this repo. Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased] — plewperint: scoring the participants' results
+
+### Added
+- `tools/study/score-results.py`: scores every participant's results (the downloaded `.json`, or the `.csv` + log pair from `results-to-csv.py`) against `scoring-key.csv`. For each square: the correct figure (checked in three sources: the results file, the scoring key and the file names), its windows, the final position, the figure it landed on by picture window and by cell window, and yes / no / unclear for each. Also plays, moves, recategorizations, times and checks per square, per participant and page, and per sound, and every event as a flat table. Repeat downloads: the latest is scored, the others are named. Described in `STUDY-LAYOUT.md`.
+
+### Fixed
+- `results-to-csv.py` skipped repeat downloads that the browser saves as `…-results (1).json` when given a folder (it looked only for names ending in `-results.json`). They are now converted, to `… (1)-results.csv` and `… (1)-log.json`.
+
+### Developer tooling
+- `behaviour.js`: `STUDY-results-scripts` downloads from g1-map1 twice, runs both scripts on the files and checks the scores (fails on the previous `results-to-csv.py`).
+
 ## [Unreleased] — plewperint: Finish back at the top right, new figures
 
 ### Fixed

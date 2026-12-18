@@ -91,7 +91,15 @@ Each participant sends one `.json` file per page. To get the two files the page 
 python tools/study/results-to-csv.py path/to/uploads
 ```
 
-Next to each `P07-g1-map1-results.json` it writes `P07-g1-map1-results.csv` (for a spreadsheet; it adds `participant_id` and `condition` on every row) and `P07-g1-map1-log.json`. How to score them is in `STUDY-LAYOUT.md`.
+Next to each `P07-g1-map1-results.json` it writes `P07-g1-map1-results.csv` (for a spreadsheet; it adds `participant_id` and `condition` on every row) and `P07-g1-map1-log.json`. A repeat download, which the browser saves as `P07-g1-map1-results (1).json`, is converted too (to `P07-g1-map1 (1)-results.csv` and `P07-g1-map1 (1)-log.json`).
+
+To score them, run:
+
+```bash
+python tools/study/score-results.py path/to/uploads --out path/to/scoring-output
+```
+
+It reads the `.json` files or the converted pairs and writes `answers.csv` (each square: where it belongs, where it went, yes / no / unclear), `summary.csv` (one row per participant and page), `per-sound.csv` and `events.csv`. What every column means is in `STUDY-LAYOUT.md`, "Scoring".
 
 ---
 

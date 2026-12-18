@@ -29,7 +29,8 @@ Text between `[[` and `]]` in the setup files shows **in red** on the page. Stil
 ## Next steps, in this order
 
 1. **Scoring key: review by hand.** `scoring-key.csv` (repository root, described in `STUDY-LAYOUT.md`) lists, for every page, each figure's picture window and cell window in board pixels and the square that belongs on it. Researchers: check it against the boards, and decide which window counts (picture or whole cell).
-2. **Replace the pictures and sounds.** The team will put new files in `static/blueprints/`, ideally under the same names as the current ones, so they can overwrite the copies in the page folders:
+2. **Score the results.** Run `tools/study/score-results.py` on the participants' files (see `STUDY-LAYOUT.md`, "Scoring"). Check by hand a few rows of `answers.csv` against the boards, and every row whose verdict is `unclear` or whose `summary.csv` row has `warnings` or `other_files`.
+3. **Replace the pictures and sounds.** The team will put new files in `static/blueprints/`, ideally under the same names as the current ones, so they can overwrite the copies in the page folders:
    - sounds: `static/<page>/<stimulus>.wav` and, on new-wave pages, `<stimulus>_hum.wav` (for example `Ta1.wav`, `Ta1_hum.wav`, `Du5.wav`);
    - figures: `static/<page>/figures/<stimulus>_old.png` on old-school pages, `figures/<stimulus>.png` on new-wave pages.
 

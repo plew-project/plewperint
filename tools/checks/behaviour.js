@@ -531,6 +531,52 @@ const hash = (s)=>crypto.createHash('sha1').update(s).digest('hex').slice(0, 12)
     const ok = o.study.line === 'none' && o.plain.line !== 'none' && [o.study, o.plain].every(r=>r.rightHalf && r.gapRight <= 2);
     return { ok, observed:o };
   });
+  // The researchers' scripts, on a file downloaded from a real study page: results-to-csv.py must also convert a repeat
+  // download the browser saved as "…-results (1).json" (it skipped it before), and score-results.py must score the latest.
+  await check('STUDY-results-scripts', 'a g1-map1 download and a repeat of it convert with results-to-csv.py; score-results.py scores the latest one: square A right, B on C\'s figure, C in the middle', async (open)=>{
+    const { execFileSync } = require('child_process'), os = require('os');
+    const p = await open(`window.PLEW_HUGO=true;window.PLEW_EXAMPLE='static/g1-map1/manifest.json';window.PLEW_SETUP='static/g1-map1/plew-setup-g1-map1.json';`); await waitExample(p);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plew-results-'));
+    const save = async (name)=>{
+      await p.click('#finishBtn'); await p.fill('#participantCode', 'P 07');
+      if (await p.evaluate(()=>!document.getElementById('participantCodeOk').disabled)) await p.click('#participantCodeOk');
+      const [d] = await Promise.all([p.waitForEvent('download'), p.click('#downloadResultsBtn')]);
+      fs.copyFileSync(await d.path(), path.join(dir, name)); await p.keyboard.press('Escape');
+    };
+    // first download: every square on its right figure (centre of the figure picture)
+    await p.evaluate(()=>{ const fig = { 1:[400,370], 2:[1200,370], 3:[2000,370], 4:[2000,890], 5:[2000,1410], 6:[1200,1410], 7:[400,1410], 8:[400,890] };
+      S.data.filter(r=>r.kind === 'recording').forEach(r=>{ const [x, y] = fig[r['desc::correct_figure']]; r.x = String(x); r.y = String(y); });
+      logSession('move', S.data[0]); renderAll(); });
+    await save('P_07-g1-map1-results.json');
+    await p.waitForTimeout(50);
+    // repeat download, later: B onto C's figure; C back in the middle box (unclear)
+    await p.evaluate(()=>{ const B = S.data.find(r=>r.ID === 'B'), C = S.data.find(r=>r.ID === 'C');
+      B.x = C.x; B.y = C.y; C.x = '1100'; C.y = '1100'; logSession('move', B); renderAll(); });
+    await p.click('#finishBtn'); const warned = await p.evaluate(()=>getComputedStyle(document.getElementById('finishWarning')).display !== 'none');
+    await p.keyboard.press('Escape');
+    await p.evaluate(()=>{ S.ui.startArea = null; });          // let the download through with C in the middle
+    await save('P_07-g1-map1-results (1).json');
+    let conv = '', ok = false, o = { warned };
+    try {
+      conv = execFileSync('python3', [path.join(ROOT, 'tools/study/results-to-csv.py'), dir], { encoding:'utf8' });
+      const out = path.join(dir, 'scored');
+      execFileSync('python3', [path.join(ROOT, 'tools/study/score-results.py'), dir, '--out', out], { encoding:'utf8' });
+      const readCsv = (f)=>{ const t = fs.readFileSync(path.join(out, f), 'utf8').replace(/^\uFEFF/, '').trim().split('\n');
+        const h = t[0].split(','); return t.slice(1).map(l=>{ const c = []; let cur = '', q = false;
+          for (const ch of l){ if (ch === '"') q = !q; else if (ch === ',' && !q){ c.push(cur); cur = ''; } else cur += ch; } c.push(cur);
+          return Object.fromEntries(h.map((k, i)=>[k, c[i]])); }); };
+      const ans = readCsv('answers.csv'), sum = readCsv('summary.csv'), a = (sq)=>ans.find(r=>r.square === sq) || {};
+      o = { warned, converted:(conv.match(/(\d+) of (\d+) file/) || [])[0], files:fs.readdirSync(dir).filter(f=>/\.(csv|json)$/.test(f)).sort().join(' | '),
+        rows:ans.length, A:[a('A').correct_picture, a('A').correct_cell].join('/'), B:[a('B').correct_cell, a('B').placed_figure_cell, a('B').shares_figure_with].join('/'),
+        C:[a('C').correct_cell, a('C').placed_figure_cell].join('/'), source:sum[0] && sum[0].source_file, others:sum[0] && sum[0].other_files,
+        score:sum[0] && sum[0].correct_cell, participant:sum[0] && sum[0].participant_id };
+      ok = warned && o.converted === '2 of 2 file' && /P_07-g1-map1 \(1\)-results\.csv/.test(o.files) && o.rows === 8 && o.A === 'yes/yes'
+        && o.B === 'no/' + a('C').correct_figure + '/' && o.C === 'unclear/start area (middle box)' && o.source === 'P_07-g1-map1-results (1).json'
+        && o.others === 'P_07-g1-map1-results.json' && o.score === '6' && o.participant === 'P 07';
+    } catch (e){ o.error = String(e.stderr || e.message).slice(0, 300); }
+    fs.rmSync(dir, { recursive:true, force:true });
+    return { ok, observed:o };
+  });
   await check('STUDY-scoring-key', 'scoring-key.csv agrees with every page: one row per figure plus the start area, the right square for each figure, both windows, cells tiling the board', async ()=>{
     const readCsv = (f)=>{ const [h, ...rows] = fs.readFileSync(f, 'utf8').trim().split('\n').map(l=>l.split(','));
       return rows.map(r=>Object.fromEntries(h.map((k, i)=>[k, r[i]]))); };
