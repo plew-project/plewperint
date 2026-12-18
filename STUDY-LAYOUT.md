@@ -93,36 +93,67 @@ All values are board pixels (`x` from the left, `y` from the top, downwards), th
 
 From each page, one file: `<code>-<page>-results.json`. Its `results` part is the page's CSV with the final positions (`headers`, then `rows`, one per item with the same column names as `<page>.csv`, all values as text), plus `calib`, the calibration. Its `log` part is every play, move, undo and download with its time. See the user guide, "What the file holds".
 
-`python tools/study/results-to-csv.py <folder>` turns each file into `<code>-<page>-results.csv` (with one last row whose `ID` is `__PLEWMAP_CALIB__`, holding the calibration) and `<code>-<page>-log.json`, for a spreadsheet or the full Maplew editor. The scoring below reads the `.json` file directly.
+`python tools/study/results-to-csv.py <folder>` turns each file into `<code>-<page>-results.csv` (with one last row whose `ID` is `__PLEWMAP_CALIB__`, holding the calibration) and `<code>-<page>-log.json`, for a spreadsheet or the full Maplew editor. It also converts repeat downloads saved as `… (1).json`. The scoring below reads either form.
 
-## Scoring, in plain Python
+## Scoring: `tools/study/score-results.py`
 
-A square counts as placed on the figure whose rectangle contains its final `x`, `y`. Tested on a real download:
+Put all participants' files in one folder (sub-folders are fine), then from the repository root:
 
-```python
-import csv, json
-
-def score(results_json, layout_csv, area=''):         # area='' : the figure itself; area='cell_' : its whole cell
-    figs = [f for f in csv.DictReader(open(layout_csv, encoding='utf-8')) if f['figure'] != '0']
-    def figure_at(x, y):
-        for f in figs:
-            if float(f[area + 'x0']) <= x < float(f[area + 'x1']) and float(f[area + 'y0']) <= y < float(f[area + 'y1']):
-                return int(f['figure'])
-        return None                                    # still in the start area, in a margin, or in the top band
-    out = []
-    for r in json.load(open(results_json, encoding='utf-8'))['results']['rows']:
-        if r['kind'] != 'recording':
-            continue
-        placed = figure_at(float(r['x']), float(r['y']))
-        out.append({'square': r['ID'], 'stimulus': r['desc::stimulus'], 'placed_on': placed,
-                    'correct_figure': int(r['desc::correct_figure']), 'correct': placed == int(r['desc::correct_figure'])})
-    return out
-
-for row in score('P07-g2-map1-results.json', 'static/g2-map1/g2-map1-layout.csv'):
-    print(row)
+```bash
+python3 tools/study/score-results.py path/to/participants --out path/to/scoring-output
 ```
 
-The results carry `desc::stimulus` and `desc::correct_figure` itself, so the layout file is only needed to turn a position into a figure number. Two squares on one figure, or a figure left empty, show up as repeated or missing `placed_on` values.
+It reads either the files as downloaded (`P07-g1-map1-results.json`) or the pairs that `results-to-csv.py` makes (`P07-g1-map1-results.csv` with `P07-g1-map1-log.json`); when both are there, they count as one download. Repeat downloads (`… (1).json`, `… (2).json`) are read too: per participant and page **only the one downloaded last is scored**, and the others are named in `other_files`. It needs only Python 3.8 or later, and writes four CSV files (UTF-8 with a byte order mark, so Excel shows Japanese correctly).
+
+**How a square is scored.** Its final `x`, `y` is looked up in the page's windows from `scoring-key.csv`, once with the **picture** windows and once with the **cell** windows, giving two verdicts side by side:
+
+- **yes**: inside the window of the square's correct figure;
+- **no**: inside another figure's window (`placed_figure_…` says which);
+- **unclear**: inside no figure's window (still in the middle box, in a margin, in the top band, off the board), a position that cannot be read, or a correct figure that the three sources below do not agree on. `unclear_reason` says which.
+
+The correct figure must agree in three sources: the results file's `desc::correct_figure`, `scoring-key.csv` (`correct_square`), and the file names in the repository (the square's sound `Ta5.wav` belongs to the figure whose picture is `figures/Ta5_old.png` or `figures/Ta5.png` in `static/<page>/`).
+
+### `answers.csv`: one row per orange square, per participant and page
+
+| Column | Meaning |
+|---|---|
+| `participant_id`, `page`, `group`, `map`, `style`, `sentence_set` | Who and which page |
+| `source_file`, `downloaded_at` | The file scored, and when the participant downloaded it |
+| `square`, `sound`, `stimulus` | The square (A–H) and its recording |
+| `correct_figure`, `correct_figure_stimulus` | Where it belongs |
+| `correct_picture_x0` … `correct_cell_y1` | That figure's two windows, in board pixels |
+| `final_x`, `final_y` | Where the participant left the square |
+| `placed_figure_picture`, `placed_stimulus_picture`, `correct_picture` | The figure whose **picture** window holds it (or "start area", "no figure", "position not readable"), that figure's recording, and yes / no / unclear |
+| `placed_figure_cell`, `placed_stimulus_cell`, `correct_cell` | The same with the **cell** windows |
+| `plays` | How many times the square's sound was started |
+| `moves` | How many times it was dragged |
+| `recategorizations` | How many times it was moved from one figure to a **different** figure (cell windows). The first placement does not count; a move within the same figure does not count |
+| `moves_off_figures` | Moves that ended outside every figure (back in the middle box, in a margin) |
+| `first_figure_cell`, `first_choice_correct` | The first figure it was put on, and whether that was right |
+| `figure_path_cell` | Every place it was moved to, in order, for example `1 > 8` |
+| `seconds_to_first_play`, `seconds_to_first_move` | From the page being ready (`started`) |
+| `played_before_first_move` | Whether its sound had been played before it was first moved |
+| `log_matches_final` | Whether its last logged move ends where the results file says (should always be yes) |
+| `shares_figure_with` | Other squares in the same figure's cell |
+| `unclear_reason` | Why a verdict is unclear |
+
+### `summary.csv`: one row per participant and page
+
+Scores (`correct_cell`, `wrong_cell`, `unclear_cell`, and the same for `picture`; `first_choice_correct`), plays (`square_plays`, `hum_plays`, `no_sound_events`, `play_errors`), moves (`moves`, `recategorizations`, `moves_off_figures`), times in seconds (`seconds_load_to_download`, `seconds_first_to_last_action`, `seconds_to_first_play`, `seconds_last_move_to_download`), and checks: `squares_never_played`, `squares_moved_before_played`, `figures_with_2_or_more_squares`, `empty_figures`, `downloads_in_log`, `other_files`, `warnings`.
+
+### `per-sound.csv`: one row per page and sound, over all participants
+
+For each square: `participants`, `yes_cell`, `pct_yes_cell`, `yes_picture`, `pct_yes_picture`, `unclear_cell`, `first_choice_correct`, plays (total, mean, median, min, max), recategorizations (total, mean), and the wrong figure it was most often put on (`most_common_wrong_figure`, its recording, how often). For each hum circle (new-wave pages): plays only.
+
+### `events.csv`: every logged event, one per row
+
+`participant_id`, `page`, `source_file`, `event` (its number), `time`, `seconds_since_start`, `seconds_since_previous`, `type`, `item`, `item_kind` (recording or hum), `stimulus`, and for moves `from_x`, `from_y`, `from_figure_cell`, `to_x`, `to_y`, `to_figure_cell`, `to_figure_picture`; `detail` holds a play error's reason or a download's file.
+
+### What the log does and does not hold
+
+Recorded, with a time to the millisecond: each **play** (a click that starts a sound), each **move** (from and to), each **download**, a click on an item with **no sound**, and a **play error**. `started` is when the page had loaded the dataset; `exported` is the moment of the download.
+
+**Not** recorded, so not in any output: how long a sound played or whether it was listened to the end; a click that stopped a sound; presses of **終了** and the not-moved warning; typing or confirming the ID; zooming, panning and hovering; time spent on another tab. "Time spent" is therefore from loading to download (`seconds_load_to_download`), or from first to last action, which leaves out reading the instructions before the first click.
 
 ## Rebuilding the boards
 

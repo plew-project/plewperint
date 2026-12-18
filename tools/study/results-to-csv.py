@@ -2,11 +2,14 @@
 
     python tools/study/results-to-csv.py P07-g1-map1-results.json [more files or folders …]
 
-A folder is searched (not recursively) for *-results.json. Next to each P07-g1-map1-results.json this writes:
+A folder is searched (not recursively) for *-results.json, and for repeat downloads that the browser saved as
+*-results (1).json and so on. Next to each P07-g1-map1-results.json this writes:
 
     P07-g1-map1-results.csv   the table with the final positions and the calibration row, as the page wrote it
                               before it gave one file; it loads straight into the full Maplew editor
     P07-g1-map1-log.json      the session log, as the page wrote it before
+
+A repeat download P07-g1-map1-results (1).json gives P07-g1-map1 (1)-results.csv and P07-g1-map1 (1)-log.json.
 
 Each results CSV also gets two columns on every data row: participant_id (from the log's participant) and
 condition (from the log's dataset file name, for example g1-map1.csv → g1-map1).
@@ -20,7 +23,8 @@ from pathlib import Path
 
 CALIB_MARKER = '__PLEWMAP_CALIB__'
 META_COLS = ('participant_id', 'condition')
-STUDY_PAGE_RE = re.compile(r'^(?P<id>.+)-(?P<cond>g[12]-map[12])-results\.json$', re.I)
+STUDY_PAGE_RE = re.compile(r'^(?P<id>.+)-(?P<cond>g[12]-map[12])-results(?: \(\d+\))?\.json$', re.I)
+RESULTS_NAME_RE = re.compile(r'^(?P<base>.+)-results(?P<copy> \(\d+\))?\.json$', re.I)
 
 
 def csv_cell(v):
@@ -61,7 +65,8 @@ def convert(path):
     if not isinstance(data, dict) or 'results' not in data:
         print(f'skipped {path.name}: not a results file')
         return False
-    base = path.name[:-len('-results.json')] if path.name.endswith('-results.json') else path.stem
+    m = RESULTS_NAME_RE.match(path.name)
+    base = m.group('base') + (m.group('copy') or '') if m else path.stem
     pid, cond = meta_for_file(data, path)
     (path.parent / f'{base}-results.csv').write_text(
         results_csv(data['results'], pid, cond), encoding='utf-8', newline='')
@@ -78,7 +83,7 @@ def main(args):
         return 1
     files = []
     for a in map(Path, args):
-        files += sorted(a.glob('*-results.json')) if a.is_dir() else [a]
+        files += sorted(p for p in a.glob('*-results*.json') if RESULTS_NAME_RE.match(p.name)) if a.is_dir() else [a]
     done = sum(convert(f) for f in files)
     print(f'{done} of {len(files)} file(s) converted')
     return 0 if done == len(files) else 1
