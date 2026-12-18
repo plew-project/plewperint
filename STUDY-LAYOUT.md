@@ -103,6 +103,8 @@ Put all participants' files in one folder (sub-folders are fine), then from the 
 python3 tools/study/score-results.py path/to/participants --out path/to/scoring-output
 ```
 
+Run the script where it is, inside the repository: it checks each answer against the picture and sound file names in the repository's `static/` folder. If you copy the script somewhere else, it stops with a message rather than scoring every square "unclear"; add `--repo path/to/plewperint` to tell it where the repository is. Other files in the folder, such as the logs, are read with their results or skipped and named in one line.
+
 It reads either the files as downloaded (`P07-g1-map1-results.json`) or the pairs that `results-to-csv.py` makes (`P07-g1-map1-results.csv` with `P07-g1-map1-log.json`); when both are there, they count as one download. Repeat downloads (`… (1).json`, `… (2).json`) are read too: per participant and page **only the one downloaded last is scored**, and the others are named in `other_files`. It needs only Python 3.8 or later, and writes four CSV files (UTF-8 with a byte order mark, so Excel shows Japanese correctly).
 
 **How a square is scored.** Its final `x`, `y` is looked up in the page's windows from `scoring-key.csv`, once with the **picture** windows and once with the **cell** windows, giving two verdicts side by side:

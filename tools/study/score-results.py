@@ -1,6 +1,9 @@
 """Score the participants' results: which figure each orange square was put on, and whether that is right.
 
-    python tools/study/score-results.py FOLDER_OR_FILES … [--out OUTPUT_FOLDER] [--key scoring-key.csv]
+    python tools/study/score-results.py FOLDER_OR_FILES … [--out OUTPUT_FOLDER] [--key scoring-key.csv] [--repo REPOSITORY]
+
+Run it where it is in the repository: it needs the repository's static/ folder for the file-name check below. A copy
+outside the repository stops with a message unless --repo names the repository folder.
 
 Give it the folder(s) with the participants' files (searched with all sub-folders) or single files. It reads either
     P07-g1-map1-results.json                         the file the page downloads, or
@@ -41,6 +44,7 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+STATIC = ROOT / 'static'   # where the pages' pictures and sounds are; set by find_static() in main()
 CALIB_MARKER = '__PLEWMAP_CALIB__'
 PAGE_RE = re.compile(r'g[12]-map[12]', re.I)
 # P07-g1-map1-results.json, P07-g1-map1-results (1).json (a repeat download), and what results-to-csv.py makes of
@@ -74,21 +78,33 @@ def load_key(key_path):
     return dict(pages)
 
 
+def find_static(repo_arg, key_path):
+    """The repository's static/ folder, which holds static/g1-map1/g1-map1-layout.csv and the pictures and sounds.
+    Looked for in --repo, where this script sits in the repository, by the scoring key, and in the current folder."""
+    tries = [Path(repo_arg)] if repo_arg else []
+    tries += [ROOT, *Path(key_path).resolve().parents, *Path.cwd().resolve().parents, Path.cwd()]
+    for t in tries:
+        for c in (t, t / 'static'):
+            if (c / 'g1-map1' / 'g1-map1-layout.csv').exists():
+                return c
+    return None
+
+
 def figure_from_filenames(page, sound):
     """The figure whose picture file has the sound's stem (Ta5.wav -> figures/Ta5_old.png), from the repository."""
     stem = Path(sound or '').stem
     if not stem:
         return None, 'no sound file named'
-    layout = ROOT / 'static' / page / f'{page}-layout.csv'
+    layout = STATIC / page / f'{page}-layout.csv'
     if not layout.exists():
         return None, f'{layout.name} not found'
     with open(layout, encoding='utf-8', newline='') as f:
         for r in csv.DictReader(f):
             pic = Path(r['figure_file']).stem
             if r['figure'] != '0' and re.sub(r'_old$', '', pic) == stem:
-                if not (ROOT / 'static' / page / r['figure_file']).exists():
+                if not (STATIC / page / r['figure_file']).exists():
                     return None, f'{r["figure_file"]} missing in static/{page}/'
-                if not (ROOT / 'static' / page / sound).exists():
+                if not (STATIC / page / sound).exists():
                     return None, f'{sound} missing in static/{page}/'
                 return int(r['figure']), ''
     return None, f'no picture for {stem} in {layout.name}'
@@ -191,16 +207,21 @@ def load_download(path):
 def choose_downloads(paths):
     """Drop a .csv when the .json of the same download is there; keep the latest download per participant and page."""
     json_ids = {download_id(p) for p in paths if p.suffix.lower() == '.json' and FILE_RE.match(p.name)}
-    loaded = []
+    loaded, skipped = [], []
     for p in paths:
         if FILE_RE.match(p.name) is None:
-            print(f'skipped {p}: not named like a results file (…-g1-map1-results.json)')
+            # A …-log.json made by results-to-csv.py is read together with its …-results.csv, so it is not skipped.
+            if not (re.search(r'-log\.json$', p.name, re.I) and p.with_name(re.sub(r'-log\.json$', '-results.csv', p.name, flags=re.I)).exists()):
+                skipped.append(p.name)
             continue
         if p.suffix.lower() == '.csv' and download_id(p) in json_ids:
             continue
         d = load_download(p)
         if d:
             loaded.append(d)
+    if skipped:
+        print(f'skipped {len(skipped)} file(s) not named like a results file (…-g1-map1-results.json or .csv): '
+              + ', '.join(skipped))
     groups = defaultdict(list)
     for d in loaded:
         groups[(d['participant'], d['page'])].append(d)
@@ -419,7 +440,19 @@ def main(argv):
     ap.add_argument('inputs', nargs='+', help='folders or files with the participants\' results')
     ap.add_argument('--out', default='scoring-output', help='folder for the four CSV files (default: scoring-output)')
     ap.add_argument('--key', default=str(ROOT / 'scoring-key.csv'), help='the scoring key (default: the repository\'s)')
+    ap.add_argument('--repo', help='the repository folder (the one with static/ in it), if this script was copied out of it')
     a = ap.parse_args(argv)
+    if not Path(a.key).exists():
+        print(f'scoring key not found: {a.key}. Give it with --key path/to/scoring-key.csv')
+        return 1
+    global STATIC
+    STATIC = find_static(a.repo, a.key)
+    if STATIC is None:
+        print('Stopped: the repository\'s static/ folder was not found, so the picture and sound file names cannot be\n'
+              'checked and every square would come out "unclear". Run the script where it is in the repository\n'
+              '(python3 path/to/plewperint/tools/study/score-results.py ...), or say where the repository is with\n'
+              '--repo path/to/plewperint.')
+        return 1
     key = load_key(a.key)
     downloads = choose_downloads(find_files(a.inputs))
     if not downloads:
@@ -433,8 +466,9 @@ def main(argv):
         events += flat
         plays[(d['participant'], d['page'])] = (pl, kinds, stims)
         flag = f' — {summ["warnings"]}' if summ['warnings'] else ''
-        print(f'{d["participant"]} {d["page"]}: {summ["correct_cell"]}/{summ["squares"]} (cell), '
-              f'{summ["correct_picture"]}/{summ["squares"]} (picture){flag}')
+        print(f'{d["participant"]} {d["page"]}: right {summ["correct_cell"]}/{summ["squares"]} by cell '
+              f'({summ["wrong_cell"]} wrong, {summ["unclear_cell"]} unclear), '
+              f'{summ["correct_picture"]}/{summ["squares"]} by picture{flag}')
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     write_csv(out / 'answers.csv', all_answers)
